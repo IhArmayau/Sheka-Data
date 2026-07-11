@@ -15,12 +15,11 @@ export default function PurchaseScreen({ route, navigation }) {
   const [planCode, setPlanCode] = useState('1001');
   const [loading, setLoading] = useState(false);
 
-  // Expanded Plan Catalog based on your documentation screenshots
   const planCatalog = {
     'MTN': [{id:'5000', cap:'500MB'}, {id:'1001', cap:'1GB'}, {id:'6666', cap:'2GB'}, {id:'3333', cap:'3GB'}, {id:'9999', cap:'5GB'}, {id:'7777', cap:'7GB'}, {id:'1110', cap:'10GB'}, {id:'1515', cap:'15GB'}, {id:'424', cap:'20GB'}, {id:'3030', cap:'30GB'}, {id:'360', cap:'75GB'}],
     'GLO': [{id:'199', cap:'200MB'}, {id:'198', cap:'500MB'}, {id:'194', cap:'1GB'}, {id:'195', cap:'2GB'}, {id:'196', cap:'3GB'}, {id:'197', cap:'5GB'}, {id:'200', cap:'10GB'}],
     'AIRTEL': [{id:'163', cap:'500MB'}, {id:'145', cap:'1GB'}, {id:'146', cap:'2GB'}, {id:'147', cap:'3GB'}, {id:'148', cap:'4GB'}, {id:'150', cap:'10GB'}, {id:'405', cap:'18GB'}, {id:'404', cap:'25GB'}],
-    '9MOBILE': [{id:'999', cap:'Default'}] // Placeholder for 9Mobile
+    '9MOBILE': [{id:'999', cap:'Default'}]
   };
 
   const getNetworkId = (name) => {
@@ -36,8 +35,9 @@ export default function PurchaseScreen({ route, navigation }) {
 
     setLoading(true);
     try {
+      // Updated user_id to use the input phone number for authentication
       await axios.post(`${API_BASE_URL}/api/purchase`, {
-        user_id: 'user_123',
+        user_id: phone,
         network: getNetworkId(network),
         phone: phone,
         amount: parseFloat(amount),
