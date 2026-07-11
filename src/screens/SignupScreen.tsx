@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import axios from 'axios';
 
-const API_BASE_URL = 'http://10.11.15.203:8000';
+// Updated to your live Render production URL
+const API_BASE_URL = 'https://sheka-data.onrender.com';
 
 export default function SignupScreen({ navigation }: any) {
   const [phone, setPhone] = useState('');
@@ -32,13 +33,28 @@ export default function SignupScreen({ navigation }: any) {
   return (
     <View style={styles.container}>
       <Text style={styles.header}>Create Account</Text>
-      <TextInput style={styles.input} placeholder="Phone Number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-      <TextInput style={styles.input} placeholder="6-Digit PIN" value={pin} onChangeText={setPin} keyboardType="numeric" secureTextEntry maxLength={6} />
-      
+      <TextInput 
+        style={styles.input} 
+        placeholder="Phone Number" 
+        value={phone} 
+        onChangeText={setPhone} 
+        keyboardType="phone-pad" 
+        maxLength={11}
+      />
+      <TextInput 
+        style={styles.input} 
+        placeholder="6-Digit PIN" 
+        value={pin} 
+        onChangeText={setPin} 
+        keyboardType="numeric" 
+        secureTextEntry 
+        maxLength={6} 
+      />
+
       <TouchableOpacity style={styles.button} onPress={handleSignup} disabled={loading}>
         {loading ? <ActivityIndicator color="#FFF" /> : <Text style={styles.btnText}>Sign Up</Text>}
       </TouchableOpacity>
-      
+
       <TouchableOpacity onPress={() => navigation.navigate('Login')}>
         <Text style={styles.link}>Already have an account? Login</Text>
       </TouchableOpacity>

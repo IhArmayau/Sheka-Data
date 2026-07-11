@@ -26,10 +26,10 @@ export default function ServicesScreen({ navigation }) {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.grid}>
           {services.map((service, index) => (
-            <ServiceItem 
-              key={index} 
-              label={service.label} 
-              icon={service.icon as any} 
+            <ServiceItem
+              key={index}
+              label={service.label}
+              icon={service.icon as any}
               onPress={() => {
                 // Check if screen exists before navigating
                 if (navigation.getState().routeNames.includes(service.screen)) {
@@ -37,7 +37,7 @@ export default function ServicesScreen({ navigation }) {
                 } else {
                   console.log(`Screen ${service.screen} not yet implemented.`);
                 }
-              }} 
+              }}
             />
           ))}
         </View>

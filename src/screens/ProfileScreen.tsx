@@ -12,14 +12,14 @@ export default function ProfileScreen({ onLogout }: { onLogout: () => void }) {
   const handleLogout = () => {
     Alert.alert('Log Out', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
-      { 
-        text: 'Log Out', 
-        style: 'destructive', 
+      {
+        text: 'Log Out',
+        style: 'destructive',
         onPress: () => {
           console.log('User logged out');
           // Call the function passed from the parent to reset the app state
           if (onLogout) onLogout();
-        } 
+        }
       }
     ]);
   };

@@ -1,38 +1,43 @@
 import os
-from flask import Flask, request, jsonify
-from flask_cors import CORS
+import requests
 import random
 from datetime import datetime
+from flask import Flask, request, jsonify
+from flask_cors import CORS
 from database import SessionLocal, User, Transaction
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 app = Flask(__name__)
 CORS(app)
+
+# Configuration for Production
+VTU_API_TOKEN = os.getenv('VTU_API_TOKEN')
+VTU_BASE_URL = os.getenv('VTU_BASE_URL', 'https://amigo.ng/api/v1')
 
 # --- Database Logic ---
 def get_db():
     db = SessionLocal()
     return db
 
-# --- Homepage Route ---
+# --- Routes ---
 @app.route("/", methods=["GET"])
 def home():
     return "The SaaS API is alive and running!"
 
-# --- Health Check Route ---
 @app.route("/api/health", methods=["GET"])
 def health_check():
     return jsonify({"status": "online", "timestamp": datetime.now().isoformat()})
 
-# --- Login Route ---
 @app.route("/api/login", methods=["POST"])
 def login():
     data = request.get_json()
     phone = data.get('phone')
     pin = data.get('password')
-
     if not phone or not pin:
         return jsonify({"error": "Missing phone or PIN"}), 400
-
     db = SessionLocal()
     try:
         user = db.query(User).filter(User.user_id == phone).first()
@@ -42,22 +47,18 @@ def login():
             db.add(user)
             db.commit()
             return jsonify({"status": "success", "message": "Account created", "user_id": user.user_id})
-
         if user.verify_pin(pin):
             return jsonify({"status": "success", "access_token": "mock_token_123", "user_id": user.user_id})
         return jsonify({"error": "Invalid PIN"}), 401
     finally:
         db.close()
 
-# --- Wallet Funding Route ---
 @app.route("/api/fund-wallet", methods=["POST"])
 def fund_wallet():
     data = request.get_json()
-    uid = data.get('user_id')
-    amount = data.get('amount')
+    uid, amount = data.get('user_id'), data.get('amount')
     if not uid or amount is None or amount <= 0:
         return jsonify({"error": "Invalid request"}), 400
-
     db = SessionLocal()
     try:
         user = db.query(User).filter(User.user_id == uid).first()
@@ -74,8 +75,12 @@ def fund_wallet():
 def purchase():
     data = request.get_json()
     uid = data.get('user_id')
+    phone = data.get('phone')
     amount = float(data.get('amount', 0))
     submitted_pin = data.get('pin')
+    network_id = data.get('network')
+    plan_id = data.get('plan_code')
+    
     db = SessionLocal()
     try:
         user = db.query(User).filter(User.user_id == uid).first()
@@ -86,14 +91,29 @@ def purchase():
         balance = sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history)
         if balance < amount: return jsonify({"error": "Insufficient funds"}), 400
 
-        new_txn = Transaction(reference=f"PUR_{random.randint(10000, 99999)}", amount=amount, txn_type="Debit", status="Success", user_id=user.id)
-        db.add(new_txn)
-        db.commit()
-        return jsonify({"status": "success", "message": "Purchase successful"})
+        headers = {'Authorization': f'Bearer {VTU_API_TOKEN}', 'Content-Type': 'application/json'}
+        payload = {'network': network_id, 'phone': phone, 'plan': plan_id}
+        
+        response = requests.post(f"{VTU_BASE_URL}/data/", json=payload, headers=headers, timeout=15)
+        
+        # Robust error handling for provider response
+        if response.status_code == 200:
+            new_txn = Transaction(reference=f"PUR_{random.randint(10000, 99999)}", amount=amount, txn_type="Debit", status="Success", user_id=user.id)
+            db.add(new_txn)
+            db.commit()
+            return jsonify({"status": "success", "message": "Purchase successful"})
+        else:
+            try:
+                error_data = response.json()
+                error_msg = error_data.get('message', 'Provider rejected the transaction')
+            except:
+                error_msg = "VTU Provider connection error"
+            return jsonify({"error": error_msg}), 400
+    except Exception as e:
+        return jsonify({"error": f"Server error: {str(e)}"}), 500
     finally:
         db.close()
 
-# --- Transaction History Route ---
 @app.route("/api/transactions/<user_id>", methods=["GET"])
 def get_transactions(user_id):
     db = SessionLocal()
@@ -105,7 +125,6 @@ def get_transactions(user_id):
     finally:
         db.close()
 
-# --- Balance Check Route ---
 @app.route("/api/balance/<user_id>", methods=["GET"])
 def get_balance(user_id):
     db = SessionLocal()
@@ -118,7 +137,6 @@ def get_balance(user_id):
     finally:
         db.close()
 
-# --- PIN Management Route ---
 @app.route("/api/set-pin", methods=["POST"])
 def set_pin():
     data = request.get_json()

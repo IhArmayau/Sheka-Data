@@ -4,8 +4,8 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import axios from 'axios';
 
-// Production-ready API URL with local development fallback
-const API_BASE_URL = process.env.API_URL || 'http://127.0.0.1:8000';
+// Updated to your live Render production URL
+const API_BASE_URL = 'https://sheka-data.onrender.com';
 const userId = 'user_123';
 
 // Pre-calculating constants for performance

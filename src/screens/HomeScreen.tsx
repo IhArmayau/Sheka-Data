@@ -8,8 +8,8 @@ import axios from 'axios';
 const { width } = Dimensions.get('window');
 const userId = 'user_123';
 
-// In production, use your hosted URL. Using a fallback for stability.
-const API_BASE_URL = process.env.API_URL || 'http://127.0.0.1:8000';
+// Updated to your live Render production URL
+const API_BASE_URL = 'https://sheka-data.onrender.com';
 
 const promoData = [
   { id: '1', title: 'Welcome to Sheka Data', cta: 'Fast • Secure • Affordable 🚀', icon: 'rocket' },

@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import axios from 'axios';
 
-// Updated to the IP address from your Termux log
-const API_BASE_URL = 'http://10.203.233.37:8000';
+// Updated to your live Render URL
+const API_BASE_URL = 'https://sheka-data.onrender.com';
 
 export default function LoginScreen({ navigation, onLoginSuccess }: any) {
   const [phone, setPhone] = useState('');
@@ -19,7 +19,7 @@ export default function LoginScreen({ navigation, onLoginSuccess }: any) {
     setLoading(true);
     try {
       console.log("Attempting to connect to:", `${API_BASE_URL}/api/login`);
-      
+
       const response = await axios.post(`${API_BASE_URL}/api/login`, {
         phone: phone,
         password: pin
