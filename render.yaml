@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: sheka-data-api
+    runtime: python
+    buildCommand: "pip install -r server/requirements.txt"
+    startCommand: "gunicorn server.main:app"
+    branch: main
