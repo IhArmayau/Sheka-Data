@@ -13,6 +13,16 @@ def get_db():
     db = SessionLocal()
     return db
 
+# --- Homepage Route ---
+@app.route("/", methods=["GET"])
+def home():
+    return "The SaaS API is alive and running!"
+
+# --- Health Check Route ---
+@app.route("/api/health", methods=["GET"])
+def health_check():
+    return jsonify({"status": "online", "timestamp": datetime.now().isoformat()})
+
 # --- Login Route ---
 @app.route("/api/login", methods=["POST"])
 def login():
@@ -39,10 +49,7 @@ def login():
     finally:
         db.close()
 
-@app.route("/api/health", methods=["GET"])
-def health_check():
-    return jsonify({"status": "online", "timestamp": datetime.now().isoformat()})
-
+# --- Wallet Funding Route ---
 @app.route("/api/fund-wallet", methods=["POST"])
 def fund_wallet():
     data = request.get_json()
@@ -62,6 +69,7 @@ def fund_wallet():
     finally:
         db.close()
 
+# --- Purchase Route ---
 @app.route("/api/purchase", methods=["POST"])
 def purchase():
     data = request.get_json()
@@ -85,6 +93,7 @@ def purchase():
     finally:
         db.close()
 
+# --- Transaction History Route ---
 @app.route("/api/transactions/<user_id>", methods=["GET"])
 def get_transactions(user_id):
     db = SessionLocal()
@@ -96,6 +105,7 @@ def get_transactions(user_id):
     finally:
         db.close()
 
+# --- Balance Check Route ---
 @app.route("/api/balance/<user_id>", methods=["GET"])
 def get_balance(user_id):
     db = SessionLocal()
@@ -108,6 +118,7 @@ def get_balance(user_id):
     finally:
         db.close()
 
+# --- PIN Management Route ---
 @app.route("/api/set-pin", methods=["POST"])
 def set_pin():
     data = request.get_json()
