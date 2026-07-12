@@ -22,26 +22,14 @@ class User(Base):
     transactions = relationship("Transaction", back_populates="owner")
 
     def set_pin(self, pin):
-        """Hashes the PIN before saving to the database. Slicing to 4 digits for consistency."""
-        # Store only the first 4 digits as the source of truth
-        sliced_pin = str(pin)[:4]
-        self.pin_hash = generate_password_hash(sliced_pin)
+        """Hashes the full PIN before saving to the database."""
+        self.pin_hash = generate_password_hash(str(pin))
 
     def verify_pin(self, pin):
-        """Compares a raw PIN against the stored hash (Full PIN check)."""
+        """Compares a raw PIN against the stored hash (Full 6-digit check)."""
         if not self.pin_hash:
             return False
         return check_password_hash(self.pin_hash, str(pin))
-
-    def verify_transaction_pin(self, full_pin_input):
-        """
-        Slices the input to 4 digits and checks against the stored hash.
-        Used for transaction confirmation.
-        """
-        if not self.pin_hash:
-            return False
-        txn_pin = str(full_pin_input)[:4]
-        return check_password_hash(self.pin_hash, txn_pin)
 
 class Transaction(Base):
     __tablename__ = "transactions"

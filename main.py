@@ -80,8 +80,7 @@ def purchase():
     uid = str(data.get('user_id', '')).strip()
     phone = str(data.get('phone', '')).strip()
     amount = float(data.get('amount', 0))
-    # Take the submitted 6-digit PIN and slice to the first 4 digits
-    submitted_pin = str(data.get('pin', '')).strip()[:4]
+    submitted_pin = str(data.get('pin', '')).strip()
     network_id = data.get('network')
     plan_id = data.get('plan_code')
 
@@ -90,9 +89,9 @@ def purchase():
         user = db.query(User).filter(User.user_id == uid).first()
         if not user: return jsonify({"error": "User not found"}), 404
         
-        # Verify sliced PIN
+        # Verify full PIN
         if not user.verify_pin(submitted_pin):
-            return jsonify({"error": "Invalid Transaction PIN"}), 401
+            return jsonify({"error": "Invalid PIN"}), 401
 
         # Check Balance
         history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
