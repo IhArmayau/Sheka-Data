@@ -17,10 +17,9 @@ CORS(app)
 VTU_API_TOKEN = os.getenv('VTU_API_TOKEN')
 VTU_BASE_URL = os.getenv('VTU_BASE_URL', 'https://amigo.ng/api/v1')
 
-# --- Database Logic ---
+# --- Helper ---
 def get_db():
-    db = SessionLocal()
-    return db
+    return SessionLocal()
 
 # --- Routes ---
 @app.route("/", methods=["GET"])
@@ -34,11 +33,12 @@ def health_check():
 @app.route("/api/login", methods=["POST"])
 def login():
     data = request.get_json()
-    phone = data.get('phone')
-    pin = data.get('password')
+    phone = str(data.get('phone', '')).strip()
+    pin = str(data.get('password', '')).strip()
     if not phone or not pin:
         return jsonify({"error": "Missing phone or PIN"}), 400
-    db = SessionLocal()
+    
+    db = get_db()
     try:
         user = db.query(User).filter(User.user_id == phone).first()
         if not user:
@@ -47,6 +47,7 @@ def login():
             db.add(user)
             db.commit()
             return jsonify({"status": "success", "message": "Account created", "user_id": user.user_id})
+        
         if user.verify_pin(pin):
             return jsonify({"status": "success", "access_token": "mock_token_123", "user_id": user.user_id})
         return jsonify({"error": "Invalid PIN"}), 401
@@ -56,13 +57,16 @@ def login():
 @app.route("/api/fund-wallet", methods=["POST"])
 def fund_wallet():
     data = request.get_json()
-    uid, amount = data.get('user_id'), data.get('amount')
-    if not uid or amount is None or amount <= 0:
+    uid = str(data.get('user_id', '')).strip()
+    amount = data.get('amount')
+    if not uid or amount is None or float(amount) <= 0:
         return jsonify({"error": "Invalid request"}), 400
-    db = SessionLocal()
+        
+    db = get_db()
     try:
         user = db.query(User).filter(User.user_id == uid).first()
         if not user: return jsonify({"error": "User not found"}), 404
+        
         new_txn = Transaction(reference=f"TXN_{random.randint(10000, 99999)}", amount=float(amount), txn_type="Credit", status="Success", user_id=user.id)
         db.add(new_txn)
         db.commit()
@@ -70,45 +74,42 @@ def fund_wallet():
     finally:
         db.close()
 
-# --- Purchase Route ---
 @app.route("/api/purchase", methods=["POST"])
 def purchase():
     data = request.get_json()
-    uid = data.get('user_id')
-    phone = data.get('phone')
+    uid = str(data.get('user_id', '')).strip()
+    phone = str(data.get('phone', '')).strip()
     amount = float(data.get('amount', 0))
-    submitted_pin = data.get('pin')
+    submitted_pin = str(data.get('pin', '')).strip()
     network_id = data.get('network')
     plan_id = data.get('plan_code')
-    
-    db = SessionLocal()
+
+    db = get_db()
     try:
         user = db.query(User).filter(User.user_id == uid).first()
         if not user: return jsonify({"error": "User not found"}), 404
-        if not user.verify_pin(submitted_pin): return jsonify({"error": "Invalid PIN"}), 401
+        
+        # Verify PIN (Hashing-aware)
+        if not user.verify_pin(submitted_pin):
+            return jsonify({"error": "Invalid PIN"}), 401
 
+        # Check Balance
         history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
         balance = sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history)
         if balance < amount: return jsonify({"error": "Insufficient funds"}), 400
 
+        # External API Call
         headers = {'Authorization': f'Bearer {VTU_API_TOKEN}', 'Content-Type': 'application/json'}
         payload = {'network': network_id, 'phone': phone, 'plan': plan_id}
-        
         response = requests.post(f"{VTU_BASE_URL}/data/", json=payload, headers=headers, timeout=15)
-        
-        # Robust error handling for provider response
+
         if response.status_code == 200:
             new_txn = Transaction(reference=f"PUR_{random.randint(10000, 99999)}", amount=amount, txn_type="Debit", status="Success", user_id=user.id)
             db.add(new_txn)
             db.commit()
             return jsonify({"status": "success", "message": "Purchase successful"})
         else:
-            try:
-                error_data = response.json()
-                error_msg = error_data.get('message', 'Provider rejected the transaction')
-            except:
-                error_msg = "VTU Provider connection error"
-            return jsonify({"error": error_msg}), 400
+            return jsonify({"error": "Provider error"}), 400
     except Exception as e:
         return jsonify({"error": f"Server error: {str(e)}"}), 500
     finally:
@@ -116,9 +117,9 @@ def purchase():
 
 @app.route("/api/transactions/<user_id>", methods=["GET"])
 def get_transactions(user_id):
-    db = SessionLocal()
+    db = get_db()
     try:
-        user = db.query(User).filter(User.user_id == user_id).first()
+        user = db.query(User).filter(User.user_id == user_id.strip()).first()
         if not user: return jsonify({"error": "User not found"}), 404
         history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
         return jsonify({"transactions": [{"reference": t.reference, "amount": t.amount, "type": t.txn_type, "date": t.date.strftime("%b %d, %H:%M")} for t in history[::-1]]})
@@ -127,9 +128,9 @@ def get_transactions(user_id):
 
 @app.route("/api/balance/<user_id>", methods=["GET"])
 def get_balance(user_id):
-    db = SessionLocal()
+    db = get_db()
     try:
-        user = db.query(User).filter(User.user_id == user_id).first()
+        user = db.query(User).filter(User.user_id == user_id.strip()).first()
         if not user: return jsonify({"error": "User not found"}), 404
         history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
         balance = sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history)
@@ -140,8 +141,9 @@ def get_balance(user_id):
 @app.route("/api/set-pin", methods=["POST"])
 def set_pin():
     data = request.get_json()
-    uid, pin = data.get('user_id'), data.get('pin')
-    db = SessionLocal()
+    uid = str(data.get('user_id', '')).strip()
+    pin = str(data.get('pin', '')).strip()
+    db = get_db()
     try:
         user = db.query(User).filter(User.user_id == uid).first()
         if not user: return jsonify({"error": "User not found"}), 404

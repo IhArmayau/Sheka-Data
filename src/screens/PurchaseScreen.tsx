@@ -1,54 +1,109 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ActivityIndicator, ScrollView } from 'react-native';
+import React, { useState, useRef } from 'react';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ActivityIndicator, ScrollView, Modal, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 
 const API_BASE_URL = 'https://sheka-data.onrender.com';
 
-export default function PurchaseScreen({ route, navigation }) {
-  const { serviceType } = route.params;
+export default function PurchaseScreen({ navigation, route }) {
+  // Extracting the first 4 digits of the login PIN if passed via navigation
+  const initialPin = route?.params?.loginPin ? route.params.loginPin.toString().split('').slice(0, 4) : ['', '', '', ''];
+  
   const [phone, setPhone] = useState('');
-  const [amount, setAmount] = useState('');
-  const [pin, setPin] = useState('');
-  const [network, setNetwork] = useState('MTN');
-  const [planCode, setPlanCode] = useState('1001');
+  const [pin, setPin] = useState(initialPin);
+  const pinInputs = useRef([]);
+  const [network, setNetwork] = useState({ name: 'MTN', id: 1 });
+  const [dataType, setDataType] = useState('SME');
+  const [selectedPlan, setSelectedPlan] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
-  const planCatalog = {
-    'MTN': [{id:'5000', cap:'500MB'}, {id:'1001', cap:'1GB'}, {id:'6666', cap:'2GB'}, {id:'3333', cap:'3GB'}, {id:'9999', cap:'5GB'}, {id:'7777', cap:'7GB'}, {id:'1110', cap:'10GB'}, {id:'1515', cap:'15GB'}, {id:'424', cap:'20GB'}, {id:'3030', cap:'30GB'}, {id:'360', cap:'75GB'}],
-    'GLO': [{id:'199', cap:'200MB'}, {id:'198', cap:'500MB'}, {id:'194', cap:'1GB'}, {id:'195', cap:'2GB'}, {id:'196', cap:'3GB'}, {id:'197', cap:'5GB'}, {id:'200', cap:'10GB'}],
-    'AIRTEL': [{id:'163', cap:'500MB'}, {id:'145', cap:'1GB'}, {id:'146', cap:'2GB'}, {id:'147', cap:'3GB'}, {id:'148', cap:'4GB'}, {id:'150', cap:'10GB'}, {id:'405', cap:'18GB'}, {id:'404', cap:'25GB'}],
-    '9MOBILE': [{id:'999', cap:'Default'}]
+  const calculatePrice = (basePrice) => {
+    const finalPrice = Math.floor((basePrice * 1.15) / 10) * 10;
+    return `₦${finalPrice}`;
   };
 
-  const getNetworkId = (name) => {
-    const map = { 'MTN': 1, 'GLO': 2, 'AIRTEL': 4, '9MOBILE': 3 };
-    return map[name] || 1;
+  const networks = [
+    { name: 'MTN', id: 1 },
+    { name: 'GLO', id: 2 },
+    { name: '9MOBILE', id: 3 },
+    { name: 'Airtel', id: 4 },
+  ];
+
+  const planCatalog = {
+    'MTN': { 
+      'SME': [
+        { id: '5000', cap: '500MB', amount: calculatePrice(299) }, 
+        { id: '1001', cap: '1GB', amount: calculatePrice(429) }, 
+        { id: '6666', cap: '2GB', amount: calculatePrice(799) },
+        { id: '3333', cap: '3GB', amount: calculatePrice(1299) },
+        { id: '9999', cap: '5GB', amount: calculatePrice(1799) },
+        { id: '7777', cap: '7GB', amount: calculatePrice(2499) },
+        { id: '1110', cap: '10GB', amount: calculatePrice(3899) },
+        { id: '1515', cap: '15GB', amount: calculatePrice(5690) },
+        { id: '424', cap: '20GB', amount: calculatePrice(5999) },
+        { id: '3030', cap: '30GB', amount: calculatePrice(8999) },
+        { id: '360', cap: '75GB', amount: calculatePrice(18990) }
+      ],
+      'Gifting': [], 'Corporate': [] 
+    },
+    'GLO': { 
+      'SME': [
+        { id: '199', cap: '200MB', amount: calculatePrice(99) }, 
+        { id: '198', cap: '500MB', amount: calculatePrice(199) }, 
+        { id: '194', cap: '1GB', amount: calculatePrice(399) }, 
+        { id: '195', cap: '2GB', amount: calculatePrice(799) }, 
+        { id: '196', cap: '3GB', amount: calculatePrice(1199) }, 
+        { id: '197', cap: '5GB', amount: calculatePrice(1999) }, 
+        { id: '200', cap: '10GB', amount: calculatePrice(3990) }
+      ],
+      'Gifting': [], 'Corporate': [] 
+    },
+    'Airtel': { 
+      'SME': [
+        { id: '163', cap: '500MB', amount: calculatePrice(549) }, 
+        { id: '145', cap: '1GB', amount: calculatePrice(760) }, 
+        { id: '146', cap: '2GB', amount: calculatePrice(1430) }, 
+        { id: '147', cap: '3GB', amount: calculatePrice(2219) }, 
+        { id: '148', cap: '4GB', amount: calculatePrice(2619) }, 
+        { id: '150', cap: '10GB', amount: calculatePrice(3899) }, 
+        { id: '405', cap: '18GB', amount: calculatePrice(6450) }, 
+        { id: '404', cap: '25GB', amount: calculatePrice(8499) }
+      ],
+      'Gifting': [], 'Corporate': [] 
+    },
+    '9MOBILE': { 'SME': [], 'Gifting': [], 'Corporate': [] }
+  };
+
+  const handlePinChange = (text, index) => {
+    let newPin = [...pin];
+    newPin[index] = text;
+    setPin(newPin);
+    if (text !== '' && index < 3) {
+      pinInputs.current[index + 1]?.focus();
+    }
   };
 
   const handlePurchase = async () => {
-    if (phone.length < 11 || !amount || pin.length < 4) {
-      Alert.alert('Error', 'Please enter valid details and 4-6 digit PIN.');
-      return;
-    }
+    const fullPin = pin.join('');
+    if (phone.length < 11) return Alert.alert('Invalid', 'Enter 11-digit number');
+    if (fullPin.length !== 4) return Alert.alert('Error', '4-digit PIN is required');
 
     setLoading(true);
     try {
-      // Updated user_id to use the input phone number for authentication
       await axios.post(`${API_BASE_URL}/api/purchase`, {
         user_id: phone,
-        network: getNetworkId(network),
+        network: network.id,
         phone: phone,
-        amount: parseFloat(amount),
-        plan_code: planCode,
-        pin: pin
+        amount: 0,
+        plan_code: selectedPlan.id,
+        pin: fullPin
       });
-      Alert.alert('Success', `${serviceType} purchase was successful!`);
-      navigation.goBack();
-    } catch (error: any) {
-      const message = error.response?.data?.error || 'Transaction failed.';
-      Alert.alert('Error', message);
+      Alert.alert('Success', 'Purchase successful!');
+      setShowConfirm(false);
+    } catch (error) {
+      Alert.alert('Error', error.response?.data?.error || 'Transaction failed');
     } finally {
       setLoading(false);
     }
@@ -56,69 +111,102 @@ export default function PurchaseScreen({ route, navigation }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-        <Ionicons name="arrow-back" size={28} color="#1E293B" />
-      </TouchableOpacity>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()}><Ionicons name="arrow-back" size={24} /></TouchableOpacity>
+        <Text style={styles.headerTitle}>Buy Data</Text>
+      </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <Text style={styles.title}>{serviceType} Top-up</Text>
-        
-        <Text style={styles.label}>Select Network</Text>
-        <View style={styles.networkRow}>
-          {['MTN', 'GLO', 'AIRTEL', '9MOBILE'].map((n) => (
-            <TouchableOpacity
-              key={n}
-              style={[styles.networkBtn, network === n && styles.activeNetwork]}
-              onPress={() => { setNetwork(n); setPlanCode(planCatalog[n][0].id); }}
-            >
-              <Text style={[styles.networkText, network === n && {color: '#fff'}]}>{n}</Text>
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <View style={styles.networkBar}>
+          {networks.map((n) => (
+            <TouchableOpacity key={n.id} style={[styles.netBtn, network.id === n.id && styles.activeNet]} onPress={() => setNetwork(n)}>
+              <Text style={{fontWeight:'bold'}}>{n.name.substring(0,3)}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
-        {serviceType === 'Data' && (
-          <>
-            <Text style={styles.label}>Select Data Plan</Text>
-            <View style={styles.planContainer}>
-              {planCatalog[network].map((p) => (
-                <TouchableOpacity
-                  key={p.id}
-                  style={[styles.planBtn, planCode === p.id && styles.activePlan]}
-                  onPress={() => setPlanCode(p.id)}
-                >
-                  <Text style={[styles.planText, planCode === p.id && {color: '#fff'}]}>{p.cap}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </>
-        )}
+        <View style={styles.typeBar}>
+          {['SME', 'Gifting', 'Corporate'].map((type) => (
+            <TouchableOpacity key={type} style={[styles.typeTab, dataType === type && styles.activeTab]} onPress={() => setDataType(type)}>
+              <Text style={dataType === type ? {color:'#fff', fontWeight:'bold'} : {color:'#666'}}>{type}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
 
-        <TextInput style={styles.input} placeholder="Mobile Number" keyboardType="numeric" value={phone} onChangeText={setPhone} maxLength={11} />
-        <TextInput style={styles.input} placeholder="Amount (₦)" keyboardType="numeric" value={amount} onChangeText={setAmount} />
-        <TextInput style={styles.input} placeholder="Enter PIN" keyboardType="numeric" value={pin} onChangeText={setPin} secureTextEntry maxLength={6} />
+        <TextInput style={styles.input} placeholder="Phone Number" keyboardType="numeric" value={phone} onChangeText={setPhone} maxLength={11} />
 
-        <TouchableOpacity style={styles.button} onPress={handlePurchase} disabled={loading}>
-          {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Purchase</Text>}
-        </TouchableOpacity>
+        <View style={styles.grid}>
+          {planCatalog[network.name]?.[dataType]?.map((p) => (
+            <TouchableOpacity key={p.id} style={styles.card} onPress={() => { setSelectedPlan(p); setShowConfirm(true); }}>
+              <Text style={styles.cardCap}>{p.cap}</Text>
+              <Text style={styles.cardAmount}>{p.amount}</Text>
+              <Text style={styles.cardValid}>30 Days</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       </ScrollView>
+
+      <Modal visible={showConfirm} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+            <View style={styles.modalContent}>
+              <TouchableOpacity style={styles.closeBtn} onPress={() => setShowConfirm(false)}>
+                <Ionicons name="close" size={28} color="#333" />
+              </TouchableOpacity>
+              
+              <Text style={styles.modalTitle}>Confirm {network.name} {selectedPlan?.cap}</Text>
+              <Text style={styles.modalValid}>Validity: 30 Days</Text>
+              
+              <View style={styles.pinContainer}>
+                {pin.map((digit, index) => (
+                  <TextInput
+                    key={index}
+                    ref={(el) => pinInputs.current[index] = el}
+                    style={styles.pinBox}
+                    keyboardType="numeric"
+                    maxLength={1}
+                    secureTextEntry
+                    value={digit}
+                    onChangeText={(text) => handlePinChange(text, index)}
+                  />
+                ))}
+              </View>
+              
+              <TouchableOpacity style={styles.confirmBtn} onPress={handlePurchase}>
+                {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Pay {selectedPlan?.amount}</Text>}
+              </TouchableOpacity>
+            </View>
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, backgroundColor: '#F8FAFC' },
-  backButton: { marginBottom: 15 },
-  title: { fontSize: 22, fontWeight: '700', marginBottom: 20, color: '#1E293B' },
-  label: { fontSize: 14, fontWeight: '600', color: '#475569', marginBottom: 8 },
-  networkRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20 },
-  networkBtn: { padding: 10, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', width: '23%', alignItems: 'center' },
-  activeNetwork: { backgroundColor: '#0D9488', borderColor: '#0D9488' },
-  networkText: { fontSize: 10, fontWeight: '700' },
-  planContainer: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 20 },
-  planBtn: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 20, borderWidth: 1, borderColor: '#CBD5E1', marginBottom: 10, marginRight: 10 },
-  activePlan: { backgroundColor: '#1E293B', borderColor: '#1E293B' },
-  planText: { fontSize: 12, fontWeight: '600' },
-  input: { backgroundColor: '#fff', padding: 18, borderRadius: 16, marginBottom: 15, borderWidth: 1, borderColor: '#E2E8F0' },
-  button: { backgroundColor: '#0D9488', padding: 18, borderRadius: 16, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '700' }
+  container: {flex:1, backgroundColor:'#fff'},
+  header: {flexDirection:'row', padding:20, alignItems:'center'},
+  headerTitle: {fontSize:20, fontWeight:'bold', marginLeft:15},
+  scroll: {padding:20},
+  networkBar: {flexDirection:'row', justifyContent:'space-between', marginBottom:20},
+  netBtn: {padding:15, borderRadius:10, backgroundColor:'#f0f0f0', width:'23%', alignItems:'center'},
+  activeNet: {backgroundColor:'#0D9488'},
+  typeBar: {flexDirection:'row', justifyContent:'center', marginBottom:20},
+  typeTab: {padding:10, paddingHorizontal:15, borderRadius:20, backgroundColor:'#f0f0f0', marginHorizontal:5},
+  activeTab: {backgroundColor:'#0D9488'},
+  input: {backgroundColor:'#f9f9f9', padding:15, borderRadius:10, marginBottom:20, borderWidth:1, borderColor:'#eee'},
+  grid: {flexDirection:'row', flexWrap:'wrap', justifyContent:'space-between'},
+  card: {width:'48%', backgroundColor:'#fff', padding:20, borderRadius:10, marginBottom:10, borderWidth:1, borderColor:'#eee', alignItems:'center'},
+  cardCap: {fontSize:16, fontWeight:'bold'},
+  cardAmount: {fontSize:14, color:'#0D9488', fontWeight:'bold'},
+  cardValid: {fontSize:10, color:'#888', marginTop:4},
+  modalOverlay: {flex:1, backgroundColor:'rgba(0,0,0,0.5)', justifyContent:'flex-end'},
+  modalContent: {backgroundColor:'#fff', padding:30, borderTopLeftRadius:20, borderTopRightRadius:20, width: '100%'},
+  closeBtn: {position: 'absolute', top: 15, right: 15, zIndex: 1},
+  modalTitle: {fontSize:18, fontWeight:'bold', textAlign:'center'},
+  modalValid: {fontSize:14, color:'#666', textAlign:'center', marginBottom:20},
+  pinContainer: {flexDirection:'row', justifyContent:'center', marginBottom:20},
+  pinBox: {width:50, height:50, borderWidth:1, borderColor:'#ddd', borderRadius:25, textAlign:'center', fontSize:20, marginHorizontal:5},
+  confirmBtn: {backgroundColor:'#0D9488', padding:15, borderRadius:10, alignItems:'center'},
+  btnText: {color:'#fff', fontWeight:'bold'}
 });
