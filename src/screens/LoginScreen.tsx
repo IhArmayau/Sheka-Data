@@ -26,8 +26,13 @@ export default function LoginScreen({ navigation, onLoginSuccess }: any) {
       });
 
       console.log("Login Success:", response.data);
-      if (onLoginSuccess) {
-        onLoginSuccess();
+
+      if (response.data.status === 'success') {
+        // CALL THIS: It updates the state in App.tsx and automatically switches to 'App'
+        // We pass the user_id here so App.tsx can provide it to your Home screen
+        if (onLoginSuccess) {
+          onLoginSuccess(response.data.user_id);
+        }
       }
     } catch (error: any) {
       console.error("Login Error Details:", error.message);

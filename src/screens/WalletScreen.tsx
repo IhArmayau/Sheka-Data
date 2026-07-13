@@ -18,14 +18,17 @@ import axios from 'axios';
 // Live production URL
 const API_BASE_URL = 'https://sheka-data.onrender.com';
 
-export default function WalletScreen() {
+export default function WalletScreen({ route }) {
+  // Extract userId from navigation route params
+  const userId = route?.params?.userId || '';
+  
   const [loading, setLoading] = useState(false);
   const [amount, setAmount] = useState('');
   const [balance, setBalance] = useState(0);
-  const userId = 'user_123';
 
   // Use useCallback to memoize the function
   const fetchBalance = useCallback(async () => {
+    if (!userId) return;
     try {
       const response = await axios.get(`${API_BASE_URL}/api/balance/${userId}`);
       setBalance(response.data.balance);
@@ -45,6 +48,10 @@ export default function WalletScreen() {
     Keyboard.dismiss();
     if (!amount || parseFloat(amount) <= 0) {
       Alert.alert('Invalid Amount', 'Please enter a valid amount.');
+      return;
+    }
+    if (!userId) {
+      Alert.alert('Error', 'User ID not found.');
       return;
     }
 

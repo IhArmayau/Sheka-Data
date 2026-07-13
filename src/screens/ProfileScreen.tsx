@@ -2,8 +2,11 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-// We now accept an onLogout prop
-export default function ProfileScreen({ onLogout }: { onLogout: () => void }) {
+// Accept onLogout and route (to potentially fetch profile info using userId)
+export default function ProfileScreen({ onLogout, route }: { onLogout: () => void, route?: any }) {
+  // You can now access the current user's ID
+  const userId = route?.params?.userId || '';
+
   const [user, setUser] = useState({
     name: 'Habibu Armayau Isah',
     email: 'habibuarmayau@gmail.com'
@@ -17,7 +20,6 @@ export default function ProfileScreen({ onLogout }: { onLogout: () => void }) {
         style: 'destructive',
         onPress: () => {
           console.log('User logged out');
-          // Call the function passed from the parent to reset the app state
           if (onLogout) onLogout();
         }
       }

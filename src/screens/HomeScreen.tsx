@@ -6,9 +6,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import axios from 'axios';
 
 const { width } = Dimensions.get('window');
-const userId = 'user_123';
-
-// Updated to your live Render production URL
 const API_BASE_URL = 'https://sheka-data.onrender.com';
 
 const promoData = [
@@ -19,7 +16,13 @@ const promoData = [
   { id: '5', title: 'Fund Wallet', cta: 'Top up instantly via transfer 💳', icon: 'wallet' },
 ];
 
-export default function HomeScreen({ navigation }) {
+export default function HomeScreen({ navigation, route }) {
+  // Use a fallback to ensure we capture the ID even if passed through different nesting layers
+  const userId = route.params?.userId || '';
+
+  // DEBUG LOG: This will tell us if the ID is missing
+  console.log("HomeScreen - Current userId:", userId);
+
   const [balance, setBalance] = useState(0);
   const [showBalance, setShowBalance] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -30,6 +33,12 @@ export default function HomeScreen({ navigation }) {
   const flatListRef = useRef<FlatList>(null);
 
   const fetchDashboardData = async () => {
+    if (!userId) {
+      console.error("fetchDashboardData: No userId found!");
+      setLoading(false);
+      return;
+    }
+    
     try {
       const [balanceRes, txnRes] = await Promise.all([
         axios.get(`${API_BASE_URL}/api/balance/${userId}`),
@@ -61,7 +70,7 @@ export default function HomeScreen({ navigation }) {
   useFocusEffect(
     useCallback(() => {
       fetchDashboardData();
-    }, [])
+    }, [userId])
   );
 
   const getGreeting = () => {
@@ -107,9 +116,9 @@ export default function HomeScreen({ navigation }) {
             </View>
 
             <View style={styles.grid}>
-              <FeatureButton label="Airtime" iconName="call" onPress={() => navigation.navigate('Purchase', { serviceType: 'Airtime' })} />
-              <FeatureButton label="Data" iconName="phone-portrait" onPress={() => navigation.navigate('Purchase', { serviceType: 'Data' })} />
-              <FeatureButton label="Cable" iconName="tv-outline" onPress={() => navigation.navigate('Purchase', { serviceType: 'Cable' })} />
+              <FeatureButton label="Airtime" iconName="call" onPress={() => navigation.navigate('Purchase', { serviceType: 'Airtime', userId })} />
+              <FeatureButton label="Data" iconName="phone-portrait" onPress={() => navigation.navigate('Purchase', { serviceType: 'Data', userId })} />
+              <FeatureButton label="Cable" iconName="tv-outline" onPress={() => navigation.navigate('Purchase', { serviceType: 'Cable', userId })} />
               <TouchableOpacity style={styles.featureButton} onPress={() => navigation.navigate('Services')}>
                 <View style={styles.iconWrapper}><Ionicons name="apps" size={24} color="#0D9488" /></View>
                 <Text style={styles.buttonText}>More</Text>
@@ -126,7 +135,7 @@ export default function HomeScreen({ navigation }) {
               onMomentumScrollEnd={(e) => setActiveIndex(Math.round(e.nativeEvent.contentOffset.x / (width - 40)))}
               contentContainerStyle={{ paddingHorizontal: 20, marginBottom: 15 }}
               renderItem={({ item }) => (
-                <TouchableOpacity style={[styles.banner, { width: width - 40 }]} onPress={() => navigation.navigate('Promotions')}>
+                <View style={[styles.banner, { width: width - 40 }]}>
                   <Ionicons name={item.icon as any} size={80} color="#CCFBF1" style={styles.bgIcon} />
                   <View style={styles.bannerContent}>
                     <View>
@@ -135,7 +144,7 @@ export default function HomeScreen({ navigation }) {
                     </View>
                     <Ionicons name={item.icon as any} size={24} color="#0D9488" />
                   </View>
-                </TouchableOpacity>
+                </View>
               )}
             />
 

@@ -6,19 +6,25 @@ import axios from 'axios';
 
 // Updated to your live Render production URL
 const API_BASE_URL = 'https://sheka-data.onrender.com';
-const userId = 'user_123';
 
 // Pre-calculating constants for performance
-const ITEM_HEIGHT = 75; // height: 75
-const ITEM_MARGIN = 12; // marginBottom: 12
+const ITEM_HEIGHT = 75; 
+const ITEM_MARGIN = 12; 
 const TOTAL_ITEM_SIZE = ITEM_HEIGHT + ITEM_MARGIN;
 
-export default function HistoryScreen() {
+export default function HistoryScreen({ route }) {
+  // Extract userId from navigation params passed from App.tsx
+  const userId = route?.params?.userId || '';
+
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
   const fetchTransactions = useCallback(async () => {
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(false);
     try {
@@ -30,7 +36,7 @@ export default function HistoryScreen() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [userId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -57,7 +63,6 @@ export default function HistoryScreen() {
           keyExtractor={(item: any) => item.reference}
           showsVerticalScrollIndicator={false}
           bounces={false}
-          // The magic for stable, professional performance:
           getItemLayout={(data, index) => ({
             length: TOTAL_ITEM_SIZE,
             offset: TOTAL_ITEM_SIZE * index,
@@ -99,7 +104,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC', padding: 20 },
   title: { fontSize: 22, fontWeight: '700', marginBottom: 20, color: '#1E293B' },
   item: {
-    height: ITEM_HEIGHT, // Fixed height for layout stability
+    height: ITEM_HEIGHT,
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
     borderRadius: 16,

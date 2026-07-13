@@ -13,22 +13,22 @@ import WalletScreen from './src/screens/WalletScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import PurchaseScreen from './src/screens/PurchaseScreen';
 import LoginScreen from './src/screens/LoginScreen';
-import SignupScreen from './src/screens/SignupScreen'; // Added SignupScreen
+import SignupScreen from './src/screens/SignupScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
 
-function HomeStack() {
+function HomeStack({ userId }: { userId: string }) {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: '#F8FAFC' } }}>
-      <Stack.Screen name="HomeMain" component={HomeScreen} />
+      <Stack.Screen name="HomeMain" component={HomeScreen} initialParams={{ userId }} />
       <Stack.Screen name="Services" component={ServicesScreen} />
-      <Stack.Screen name="Purchase" component={PurchaseScreen} />
+      <Stack.Screen name="Purchase" component={PurchaseScreen} initialParams={{ userId }} />
     </Stack.Navigator>
   );
 }
 
-function TabNavigator({ onLogout }: { onLogout: () => void }) {
+function TabNavigator({ userId, onLogout }: { userId: string, onLogout: () => void }) {
   const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
@@ -54,11 +54,17 @@ function TabNavigator({ onLogout }: { onLogout: () => void }) {
         },
       })}
     >
-      <Tab.Screen name="Home" component={HomeStack} />
-      <Tab.Screen name="History" component={HistoryScreen} />
-      <Tab.Screen name="Wallet" component={WalletScreen} />
+      <Tab.Screen name="Home">
+        {() => <HomeStack userId={userId} />}
+      </Tab.Screen>
+      <Tab.Screen name="History">
+        {(props) => <HistoryScreen {...props} route={{ ...props.route, params: { userId } }} />}
+      </Tab.Screen>
+      <Tab.Screen name="Wallet">
+        {(props) => <WalletScreen {...props} route={{ ...props.route, params: { userId } }} />}
+      </Tab.Screen>
       <Tab.Screen name="Profile">
-        {() => <ProfileScreen onLogout={onLogout} />}
+        {(props) => <ProfileScreen {...props} onLogout={onLogout} route={{ ...props.route, params: { userId } }} />}
       </Tab.Screen>
     </Tab.Navigator>
   );
@@ -66,6 +72,7 @@ function TabNavigator({ onLogout }: { onLogout: () => void }) {
 
 export default function App() {
   const [currentScreen, setCurrentScreen] = useState<'Login' | 'App'>('Login');
+  const [userId, setUserId] = useState('');
 
   return (
     <SafeAreaProvider>
@@ -74,13 +81,21 @@ export default function App() {
           {currentScreen === 'Login' ? (
             <>
               <Stack.Screen name="Login">
-                {(props) => <LoginScreen {...props} onLoginSuccess={() => setCurrentScreen('App')} />}
+                {(props) => (
+                  <LoginScreen
+                    {...props}
+                    onLoginSuccess={(id: string) => {
+                      setUserId(id);
+                      setCurrentScreen('App');
+                    }}
+                  />
+                )}
               </Stack.Screen>
               <Stack.Screen name="Signup" component={SignupScreen} />
             </>
           ) : (
             <Stack.Screen name="App">
-              {() => <TabNavigator onLogout={() => setCurrentScreen('Login')} />}
+              {() => <TabNavigator userId={userId} onLogout={() => setCurrentScreen('Login')} />}
             </Stack.Screen>
           )}
         </Stack.Navigator>

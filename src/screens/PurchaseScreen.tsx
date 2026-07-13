@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ActivityIndicator, ScrollView, Modal, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ActivityIndicator, ScrollView, Modal, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
@@ -7,17 +7,18 @@ import axios from 'axios';
 const API_BASE_URL = 'https://sheka-data.onrender.com';
 
 export default function PurchaseScreen({ navigation, route }) {
-  // Extracting the first 4 digits of the login PIN if passed via navigation
-  const initialPin = route?.params?.loginPin ? route.params.loginPin.toString().split('').slice(0, 4) : ['', '', '', ''];
-  
   const [phone, setPhone] = useState('');
-  const [pin, setPin] = useState(initialPin);
+  const [pin, setPin] = useState(['', '', '', '', '', '']);
   const pinInputs = useRef([]);
+  // Ref to hold current PIN values for reliable submission
+  const pinValues = useRef(['', '', '', '', '', '']);
   const [network, setNetwork] = useState({ name: 'MTN', id: 1 });
   const [dataType, setDataType] = useState('SME');
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [loading, setLoading] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+
+  const userId = route?.params?.userId || '';
 
   const calculatePrice = (basePrice) => {
     const finalPrice = Math.floor((basePrice * 1.15) / 10) * 10;
@@ -32,10 +33,10 @@ export default function PurchaseScreen({ navigation, route }) {
   ];
 
   const planCatalog = {
-    'MTN': { 
+    'MTN': {
       'SME': [
-        { id: '5000', cap: '500MB', amount: calculatePrice(299) }, 
-        { id: '1001', cap: '1GB', amount: calculatePrice(429) }, 
+        { id: '5000', cap: '500MB', amount: calculatePrice(299) },
+        { id: '1001', cap: '1GB', amount: calculatePrice(429) },
         { id: '6666', cap: '2GB', amount: calculatePrice(799) },
         { id: '3333', cap: '3GB', amount: calculatePrice(1299) },
         { id: '9999', cap: '5GB', amount: calculatePrice(1799) },
@@ -46,64 +47,73 @@ export default function PurchaseScreen({ navigation, route }) {
         { id: '3030', cap: '30GB', amount: calculatePrice(8999) },
         { id: '360', cap: '75GB', amount: calculatePrice(18990) }
       ],
-      'Gifting': [], 'Corporate': [] 
+      'Gifting': [], 'Corporate': []
     },
-    'GLO': { 
+    'GLO': {
       'SME': [
-        { id: '199', cap: '200MB', amount: calculatePrice(99) }, 
-        { id: '198', cap: '500MB', amount: calculatePrice(199) }, 
-        { id: '194', cap: '1GB', amount: calculatePrice(399) }, 
-        { id: '195', cap: '2GB', amount: calculatePrice(799) }, 
-        { id: '196', cap: '3GB', amount: calculatePrice(1199) }, 
-        { id: '197', cap: '5GB', amount: calculatePrice(1999) }, 
+        { id: '199', cap: '200MB', amount: calculatePrice(99) },
+        { id: '198', cap: '500MB', amount: calculatePrice(199) },
+        { id: '194', cap: '1GB', amount: calculatePrice(399) },
+        { id: '195', cap: '2GB', amount: calculatePrice(799) },
+        { id: '196', cap: '3GB', amount: calculatePrice(1199) },
+        { id: '197', cap: '5GB', amount: calculatePrice(1999) },
         { id: '200', cap: '10GB', amount: calculatePrice(3990) }
       ],
-      'Gifting': [], 'Corporate': [] 
+      'Gifting': [], 'Corporate': []
     },
-    'Airtel': { 
+    'Airtel': {
       'SME': [
-        { id: '163', cap: '500MB', amount: calculatePrice(549) }, 
-        { id: '145', cap: '1GB', amount: calculatePrice(760) }, 
-        { id: '146', cap: '2GB', amount: calculatePrice(1430) }, 
-        { id: '147', cap: '3GB', amount: calculatePrice(2219) }, 
-        { id: '148', cap: '4GB', amount: calculatePrice(2619) }, 
-        { id: '150', cap: '10GB', amount: calculatePrice(3899) }, 
-        { id: '405', cap: '18GB', amount: calculatePrice(6450) }, 
+        { id: '163', cap: '500MB', amount: calculatePrice(549) },
+        { id: '145', cap: '1GB', amount: calculatePrice(760) },
+        { id: '146', cap: '2GB', amount: calculatePrice(1430) },
+        { id: '147', cap: '3GB', amount: calculatePrice(2219) },
+        { id: '148', cap: '4GB', amount: calculatePrice(2619) },
+        { id: '150', cap: '10GB', amount: calculatePrice(3899) },
+        { id: '405', cap: '18GB', amount: calculatePrice(6450) },
         { id: '404', cap: '25GB', amount: calculatePrice(8499) }
       ],
-      'Gifting': [], 'Corporate': [] 
+      'Gifting': [], 'Corporate': []
     },
     '9MOBILE': { 'SME': [], 'Gifting': [], 'Corporate': [] }
   };
 
   const handlePinChange = (text, index) => {
+    pinValues.current[index] = text;
     let newPin = [...pin];
     newPin[index] = text;
     setPin(newPin);
-    if (text !== '' && index < 3) {
+
+    if (text !== '' && index < 5) {
       pinInputs.current[index + 1]?.focus();
+    } else if (text === '' && index > 0) {
+      pinInputs.current[index - 1]?.focus();
     }
   };
 
   const handlePurchase = async () => {
-    const fullPin = pin.join('');
+    const fullPin = pinValues.current.join('');
     if (phone.length < 11) return Alert.alert('Invalid', 'Enter 11-digit number');
-    if (fullPin.length !== 4) return Alert.alert('Error', '4-digit PIN is required');
+    if (fullPin.length !== 6) return Alert.alert('Error', '6-digit PIN is required');
+    if (!selectedPlan) return Alert.alert('Error', 'Please select a plan');
 
     setLoading(true);
     try {
+      // Updated payload to match Amigo Data API requirements
       await axios.post(`${API_BASE_URL}/api/purchase`, {
-        user_id: phone,
+        user_id: userId,
         network: network.id,
-        phone: phone,
-        amount: 0,
-        plan_code: selectedPlan.id,
+        mobile_number: phone,      // Correct key for Amigo API
+        plan: selectedPlan.id,     // Correct key for Amigo API
+        Ported_number: true,       // Required field
         pin: fullPin
       });
       Alert.alert('Success', 'Purchase successful!');
       setShowConfirm(false);
+      pinValues.current = ['', '', '', '', '', ''];
+      setPin(['', '', '', '', '', '']);
     } catch (error) {
-      Alert.alert('Error', error.response?.data?.error || 'Transaction failed');
+      console.log('Backend Error Details:', error.response?.data);
+      Alert.alert('Provider Error', error.response?.data?.message || 'Transaction failed');
     } finally {
       setLoading(false);
     }
@@ -148,35 +158,30 @@ export default function PurchaseScreen({ navigation, route }) {
 
       <Modal visible={showConfirm} transparent animationType="slide">
         <View style={styles.modalOverlay}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-            <View style={styles.modalContent}>
-              <TouchableOpacity style={styles.closeBtn} onPress={() => setShowConfirm(false)}>
-                <Ionicons name="close" size={28} color="#333" />
-              </TouchableOpacity>
-              
-              <Text style={styles.modalTitle}>Confirm {network.name} {selectedPlan?.cap}</Text>
-              <Text style={styles.modalValid}>Validity: 30 Days</Text>
-              
-              <View style={styles.pinContainer}>
-                {pin.map((digit, index) => (
-                  <TextInput
-                    key={index}
-                    ref={(el) => pinInputs.current[index] = el}
-                    style={styles.pinBox}
-                    keyboardType="numeric"
-                    maxLength={1}
-                    secureTextEntry
-                    value={digit}
-                    onChangeText={(text) => handlePinChange(text, index)}
-                  />
-                ))}
-              </View>
-              
-              <TouchableOpacity style={styles.confirmBtn} onPress={handlePurchase}>
-                {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Pay {selectedPlan?.amount}</Text>}
-              </TouchableOpacity>
+          <View style={styles.modalContent}>
+            <TouchableOpacity style={styles.closeBtn} onPress={() => setShowConfirm(false)}>
+              <Ionicons name="close" size={28} color="#333" />
+            </TouchableOpacity>
+            <Text style={styles.modalTitle}>Confirm {network.name} {selectedPlan?.cap}</Text>
+            <Text style={styles.modalValid}>Enter 6-Digit Transaction PIN</Text>
+            <View style={styles.pinContainer}>
+              {pin.map((digit, index) => (
+                <TextInput
+                  key={index}
+                  ref={(el) => (pinInputs.current[index] = el)}
+                  style={styles.pinBox}
+                  keyboardType="numeric"
+                  maxLength={1}
+                  secureTextEntry
+                  value={digit}
+                  onChangeText={(text) => handlePinChange(text, index)}
+                />
+              ))}
             </View>
-          </KeyboardAvoidingView>
+            <TouchableOpacity style={styles.confirmBtn} onPress={handlePurchase}>
+              {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Pay {selectedPlan?.amount}</Text>}
+            </TouchableOpacity>
+          </View>
         </View>
       </Modal>
     </SafeAreaView>
@@ -206,7 +211,7 @@ const styles = StyleSheet.create({
   modalTitle: {fontSize:18, fontWeight:'bold', textAlign:'center'},
   modalValid: {fontSize:14, color:'#666', textAlign:'center', marginBottom:20},
   pinContainer: {flexDirection:'row', justifyContent:'center', marginBottom:20},
-  pinBox: {width:50, height:50, borderWidth:1, borderColor:'#ddd', borderRadius:25, textAlign:'center', fontSize:20, marginHorizontal:5},
+  pinBox: {width:45, height:45, borderWidth:1, borderColor:'#ddd', borderRadius:10, textAlign:'center', fontSize:20, marginHorizontal:3},
   confirmBtn: {backgroundColor:'#0D9488', padding:15, borderRadius:10, alignItems:'center'},
   btnText: {color:'#fff', fontWeight:'bold'}
 });

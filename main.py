@@ -15,7 +15,8 @@ CORS(app)
 
 # Configuration for Production
 VTU_API_TOKEN = os.getenv('VTU_API_TOKEN')
-VTU_BASE_URL = os.getenv('VTU_BASE_URL', 'https://amigo.ng/api/v1')
+# Amigo API documentation base URL
+VTU_BASE_URL = os.getenv('VTU_BASE_URL', 'https://amigo.ng/api')
 
 # --- Helper ---
 def get_db():
@@ -37,7 +38,7 @@ def login():
     pin = str(data.get('password', '')).strip()
     if not phone or not pin:
         return jsonify({"error": "Missing phone or PIN"}), 400
-    
+
     db = get_db()
     try:
         user = db.query(User).filter(User.user_id == phone).first()
@@ -47,7 +48,7 @@ def login():
             db.add(user)
             db.commit()
             return jsonify({"status": "success", "message": "Account created", "user_id": user.user_id})
-        
+
         if user.verify_pin(pin):
             return jsonify({"status": "success", "access_token": "mock_token_123", "user_id": user.user_id})
         return jsonify({"error": "Invalid PIN"}), 401
@@ -61,12 +62,12 @@ def fund_wallet():
     amount = data.get('amount')
     if not uid or amount is None or float(amount) <= 0:
         return jsonify({"error": "Invalid request"}), 400
-        
+
     db = get_db()
     try:
         user = db.query(User).filter(User.user_id == uid).first()
         if not user: return jsonify({"error": "User not found"}), 404
-        
+
         new_txn = Transaction(reference=f"TXN_{random.randint(10000, 99999)}", amount=float(amount), txn_type="Credit", status="Success", user_id=user.id)
         db.add(new_txn)
         db.commit()
@@ -88,7 +89,7 @@ def purchase():
     try:
         user = db.query(User).filter(User.user_id == uid).first()
         if not user: return jsonify({"error": "User not found"}), 404
-        
+
         # Verify full PIN
         if not user.verify_pin(submitted_pin):
             return jsonify({"error": "Invalid PIN"}), 401
@@ -98,9 +99,21 @@ def purchase():
         balance = sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history)
         if balance < amount: return jsonify({"error": "Insufficient funds"}), 400
 
-        # External API Call
-        headers = {'Authorization': f'Bearer {VTU_API_TOKEN}', 'Content-Type': 'application/json'}
-        payload = {'network': network_id, 'phone': phone, 'plan': plan_id}
+        # External API Call - Updated for Amigo API requirements
+        headers = {
+            'X-API-Key': VTU_API_TOKEN, 
+            'Content-Type': 'application/json'
+        }
+        payload = {
+            'network': int(network_id),
+            'mobile_number': phone,
+            'plan': int(plan_id),
+            'Ported_number': True
+        }
+        
+        # Using a unique Idempotency-Key as suggested by documentation
+        headers['Idempotency-Key'] = f"data-{random.randint(100000, 999999)}"
+
         response = requests.post(f"{VTU_BASE_URL}/data/", json=payload, headers=headers, timeout=15)
 
         if response.status_code == 200:
@@ -109,7 +122,9 @@ def purchase():
             db.commit()
             return jsonify({"status": "success", "message": "Purchase successful"})
         else:
-            return jsonify({"error": "Provider error"}), 400
+            # Return actual provider error message for better debugging
+            error_data = response.json() if response.content else {}
+            return jsonify({"error": "Provider error", "details": error_data}), 400
     except Exception as e:
         return jsonify({"error": f"Server error: {str(e)}"}), 500
     finally:
