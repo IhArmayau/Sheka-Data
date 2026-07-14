@@ -19,7 +19,6 @@ app = Flask(__name__)
 CORS(app)
 
 # Configuration for Production
-# Set VTU_BASE_URL in your .env to: https://amigo.ng/api
 VTU_API_TOKEN = os.getenv('VTU_API_TOKEN')
 VTU_BASE_URL = os.getenv('VTU_BASE_URL', 'https://amigo.ng/api')
 
@@ -35,6 +34,17 @@ def home():
 @app.route("/api/health", methods=["GET"])
 def health_check():
     return jsonify({"status": "online", "timestamp": datetime.now().isoformat()})
+
+# --- Webhook Route ---
+@app.route("/api/webhooks/amigo", methods=["POST"])
+def amigo_webhook():
+    """Endpoint for Amigo to push real-time transaction status updates."""
+    event_data = request.get_json()
+    # Log the incoming event for debugging in Render
+    logger.info(f"Received webhook from Amigo: {event_data}")
+    
+    # Returning 200 OK is required to acknowledge receipt
+    return jsonify({"status": "success"}), 200
 
 @app.route("/api/login", methods=["POST"])
 def login():
@@ -120,10 +130,7 @@ def purchase():
             'Ported_number': True
         }
 
-        # Ensure the final URL is https://amigo.ng/api/data/
-        # We strip trailing slashes from BASE_URL to prevent //data/
         target_url = f"{VTU_BASE_URL.rstrip('/')}/data/"
-        
         logger.info(f"Sending purchase request to: {target_url} with payload: {payload}")
 
         response = requests.post(target_url, json=payload, headers=headers, timeout=15)
