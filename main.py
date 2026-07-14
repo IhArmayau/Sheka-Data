@@ -15,7 +15,6 @@ CORS(app)
 
 # Configuration for Production
 VTU_API_TOKEN = os.getenv('VTU_API_TOKEN')
-# Amigo API documentation base URL
 VTU_BASE_URL = os.getenv('VTU_BASE_URL', 'https://amigo.ng/api')
 
 # --- Helper ---
@@ -79,13 +78,15 @@ def fund_wallet():
 def purchase():
     data = request.get_json()
     uid = str(data.get('user_id', '')).strip()
-    phone = str(data.get('phone', '')).strip()
+    # Updated to accept 'phone' or 'mobile_number' for flexibility
+    phone = str(data.get('phone', data.get('mobile_number', ''))).strip()
     amount = float(data.get('amount', 0))
     submitted_pin = str(data.get('pin', '')).strip()
     
-    # Safe retrieval of network and plan
+    # Correctly extracting keys sent by the frontend
     network_id = data.get('network')
-    plan_id = data.get('plan_code')
+    # Correctly extracting 'plan_code' (or 'plan' as a fallback)
+    plan_id = data.get('plan_code', data.get('plan'))
 
     if network_id is None or plan_id is None:
         return jsonify({"error": "Missing network or plan details"}), 400
@@ -95,16 +96,13 @@ def purchase():
         user = db.query(User).filter(User.user_id == uid).first()
         if not user: return jsonify({"error": "User not found"}), 404
 
-        # Verify full PIN
         if not user.verify_pin(submitted_pin):
             return jsonify({"error": "Invalid PIN"}), 401
 
-        # Check Balance
         history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
         balance = sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history)
         if balance < amount: return jsonify({"error": "Insufficient funds"}), 400
 
-        # External API Call
         headers = {
             'X-API-Key': VTU_API_TOKEN,
             'Content-Type': 'application/json',

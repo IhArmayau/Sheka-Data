@@ -10,7 +10,6 @@ export default function PurchaseScreen({ navigation, route }) {
   const [phone, setPhone] = useState('');
   const [pin, setPin] = useState(['', '', '', '', '', '']);
   const pinInputs = useRef([]);
-  const pinValues = useRef(['', '', '', '', '', '']);
   const [network, setNetwork] = useState({ name: 'MTN', id: 1 });
   const [dataType, setDataType] = useState('SME');
   const [selectedPlan, setSelectedPlan] = useState(null);
@@ -77,7 +76,6 @@ export default function PurchaseScreen({ navigation, route }) {
   };
 
   const handlePinChange = (text, index) => {
-    pinValues.current[index] = text;
     let newPin = [...pin];
     newPin[index] = text;
     setPin(newPin);
@@ -90,9 +88,8 @@ export default function PurchaseScreen({ navigation, route }) {
   };
 
   const handlePurchase = async () => {
-    const fullPin = pinValues.current.join('');
+    const fullPin = pin.join('');
     
-    // Strict Validation
     if (phone.length < 11) return Alert.alert('Invalid', 'Enter 11-digit number');
     if (fullPin.length !== 6) return Alert.alert('Error', '6-digit PIN is required');
     if (!selectedPlan || !selectedPlan.id) return Alert.alert('Error', 'Please select a valid plan');
@@ -100,19 +97,18 @@ export default function PurchaseScreen({ navigation, route }) {
 
     setLoading(true);
     try {
+      // Payload keys updated to match backend main.py requirements
       await axios.post(`${API_BASE_URL}/api/purchase`, {
         user_id: userId,
         network: network.id,
-        mobile_number: phone,
-        plan: selectedPlan.id,
+        phone: phone,             // Changed from 'mobile_number'
+        plan_code: selectedPlan.id, // Changed from 'plan'
         amount: parseFloat(selectedPlan.amount.replace('₦', '').replace(',', '')),
-        Ported_number: true,
         pin: fullPin
       });
       
       Alert.alert('Success', 'Purchase successful!');
       setShowConfirm(false);
-      pinValues.current = ['', '', '', '', '', ''];
       setPin(['', '', '', '', '', '']);
     } catch (error) {
       console.log('Backend Error Details:', error.response?.data);
