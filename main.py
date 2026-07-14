@@ -78,14 +78,11 @@ def fund_wallet():
 def purchase():
     data = request.get_json()
     uid = str(data.get('user_id', '')).strip()
-    # Updated to accept 'phone' or 'mobile_number' for flexibility
     phone = str(data.get('phone', data.get('mobile_number', ''))).strip()
     amount = float(data.get('amount', 0))
     submitted_pin = str(data.get('pin', '')).strip()
     
-    # Correctly extracting keys sent by the frontend
     network_id = data.get('network')
-    # Correctly extracting 'plan_code' (or 'plan' as a fallback)
     plan_id = data.get('plan_code', data.get('plan'))
 
     if network_id is None or plan_id is None:
@@ -124,8 +121,15 @@ def purchase():
             db.commit()
             return jsonify({"status": "success", "message": "Purchase successful"})
         else:
-            error_data = response.json() if response.content else {"message": "No response from provider"}
-            return jsonify({"error": "Provider error", "details": error_data}), 400
+            # Safe response handling to prevent JSON parsing crashes
+            error_data = {}
+            if response.text:
+                try:
+                    error_data = response.json()
+                except ValueError:
+                    error_data = {"raw_response": response.text}
+            return jsonify({"error": "Provider error", "status_code": response.status_code, "details": error_data}), 400
+            
     except Exception as e:
         return jsonify({"error": f"Server error: {str(e)}"}), 500
     finally:

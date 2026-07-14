@@ -80,7 +80,7 @@ export default function PurchaseScreen({ navigation, route }) {
     newPin[index] = text;
     setPin(newPin);
 
-    if (text !== '' && index < 5) {
+    if (text.length === 1 && index < 5) {
       pinInputs.current[index + 1]?.focus();
     } else if (text === '' && index > 0) {
       pinInputs.current[index - 1]?.focus();
@@ -97,12 +97,11 @@ export default function PurchaseScreen({ navigation, route }) {
 
     setLoading(true);
     try {
-      // Payload keys updated to match backend main.py requirements
       await axios.post(`${API_BASE_URL}/api/purchase`, {
         user_id: userId,
         network: network.id,
-        phone: phone,             // Changed from 'mobile_number'
-        plan_code: selectedPlan.id, // Changed from 'plan'
+        phone: phone,
+        plan_code: selectedPlan.id,
         amount: parseFloat(selectedPlan.amount.replace('₦', '').replace(',', '')),
         pin: fullPin
       });
@@ -111,8 +110,7 @@ export default function PurchaseScreen({ navigation, route }) {
       setShowConfirm(false);
       setPin(['', '', '', '', '', '']);
     } catch (error) {
-      console.log('Backend Error Details:', error.response?.data);
-      Alert.alert('Provider Error', error.response?.data?.error || 'Transaction failed. Please try again.');
+      Alert.alert('Error', error.response?.data?.error || 'Transaction failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -174,6 +172,11 @@ export default function PurchaseScreen({ navigation, route }) {
                   secureTextEntry
                   value={digit}
                   onChangeText={(text) => handlePinChange(text, index)}
+                  onKeyPress={({ nativeEvent }) => {
+                    if (nativeEvent.key === 'Backspace' && digit === '' && index > 0) {
+                      pinInputs.current[index - 1]?.focus();
+                    }
+                  }}
                 />
               ))}
             </View>
