@@ -1,11 +1,16 @@
 import os
 import requests
 import random
+import logging
 from datetime import datetime
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from database import SessionLocal, User, Transaction
 from dotenv import load_dotenv
+
+# Setup logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 # Load environment variables
 load_dotenv()
@@ -34,9 +39,8 @@ def health_check():
 def login():
     data = request.get_json()
     phone = str(data.get('phone', '')).strip()
-    # Check for 'password' OR 'pin' to ensure compatibility with frontend
     pin = str(data.get('password', data.get('pin', ''))).strip()
-    
+
     if not phone or not pin:
         return jsonify({"error": "Missing phone or PIN"}), 400
 
@@ -83,7 +87,7 @@ def purchase():
     phone = str(data.get('phone', data.get('mobile_number', ''))).strip()
     amount = float(data.get('amount', 0))
     submitted_pin = str(data.get('pin', '')).strip()
-    
+
     network_id = data.get('network')
     plan_id = data.get('plan_code', data.get('plan'))
 
@@ -107,13 +111,16 @@ def purchase():
             'Content-Type': 'application/json',
             'Idempotency-Key': f"data-{random.randint(100000, 999999)}"
         }
-        
+
         payload = {
             'network': int(network_id),
             'mobile_number': phone,
             'plan': int(plan_id),
             'Ported_number': True
         }
+
+        # Log request for debugging 400 errors
+        logger.info(f"Sending purchase request to provider: {payload}")
 
         response = requests.post(f"{VTU_BASE_URL}/data/", json=payload, headers=headers, timeout=15)
 
@@ -123,15 +130,16 @@ def purchase():
             db.commit()
             return jsonify({"status": "success", "message": "Purchase successful"})
         else:
-            error_data = {}
-            if response.text:
-                try:
-                    error_data = response.json()
-                except ValueError:
-                    error_data = {"raw_response": response.text}
+            logger.error(f"Provider rejected request: {response.status_code} - {response.text}")
+            error_data = {"raw_response": response.text}
+            try:
+                error_data = response.json()
+            except:
+                pass
             return jsonify({"error": "Provider error", "status_code": response.status_code, "details": error_data}), 400
-            
+
     except Exception as e:
+        logger.exception("Server error during purchase")
         return jsonify({"error": f"Server error: {str(e)}"}), 500
     finally:
         db.close()
