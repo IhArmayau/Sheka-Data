@@ -34,7 +34,9 @@ def health_check():
 def login():
     data = request.get_json()
     phone = str(data.get('phone', '')).strip()
-    pin = str(data.get('password', '')).strip()
+    # Check for 'password' OR 'pin' to ensure compatibility with frontend
+    pin = str(data.get('password', data.get('pin', ''))).strip()
+    
     if not phone or not pin:
         return jsonify({"error": "Missing phone or PIN"}), 400
 
@@ -121,7 +123,6 @@ def purchase():
             db.commit()
             return jsonify({"status": "success", "message": "Purchase successful"})
         else:
-            # Safe response handling to prevent JSON parsing crashes
             error_data = {}
             if response.text:
                 try:
