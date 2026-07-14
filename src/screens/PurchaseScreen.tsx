@@ -10,7 +10,6 @@ export default function PurchaseScreen({ navigation, route }) {
   const [phone, setPhone] = useState('');
   const [pin, setPin] = useState(['', '', '', '', '', '']);
   const pinInputs = useRef([]);
-  // Ref to hold current PIN values for reliable submission
   const pinValues = useRef(['', '', '', '', '', '']);
   const [network, setNetwork] = useState({ name: 'MTN', id: 1 });
   const [dataType, setDataType] = useState('SME');
@@ -92,28 +91,32 @@ export default function PurchaseScreen({ navigation, route }) {
 
   const handlePurchase = async () => {
     const fullPin = pinValues.current.join('');
+    
+    // Strict Validation
     if (phone.length < 11) return Alert.alert('Invalid', 'Enter 11-digit number');
     if (fullPin.length !== 6) return Alert.alert('Error', '6-digit PIN is required');
-    if (!selectedPlan) return Alert.alert('Error', 'Please select a plan');
+    if (!selectedPlan || !selectedPlan.id) return Alert.alert('Error', 'Please select a valid plan');
+    if (!network || !network.id) return Alert.alert('Error', 'Network selection error');
 
     setLoading(true);
     try {
-      // Updated payload to match Amigo Data API requirements
       await axios.post(`${API_BASE_URL}/api/purchase`, {
         user_id: userId,
         network: network.id,
-        mobile_number: phone,      // Correct key for Amigo API
-        plan: selectedPlan.id,     // Correct key for Amigo API
-        Ported_number: true,       // Required field
+        mobile_number: phone,
+        plan: selectedPlan.id,
+        amount: parseFloat(selectedPlan.amount.replace('₦', '').replace(',', '')),
+        Ported_number: true,
         pin: fullPin
       });
+      
       Alert.alert('Success', 'Purchase successful!');
       setShowConfirm(false);
       pinValues.current = ['', '', '', '', '', ''];
       setPin(['', '', '', '', '', '']);
     } catch (error) {
       console.log('Backend Error Details:', error.response?.data);
-      Alert.alert('Provider Error', error.response?.data?.message || 'Transaction failed');
+      Alert.alert('Provider Error', error.response?.data?.error || 'Transaction failed. Please try again.');
     } finally {
       setLoading(false);
     }

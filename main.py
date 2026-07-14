@@ -82,8 +82,13 @@ def purchase():
     phone = str(data.get('phone', '')).strip()
     amount = float(data.get('amount', 0))
     submitted_pin = str(data.get('pin', '')).strip()
+    
+    # Safe retrieval of network and plan
     network_id = data.get('network')
     plan_id = data.get('plan_code')
+
+    if network_id is None or plan_id is None:
+        return jsonify({"error": "Missing network or plan details"}), 400
 
     db = get_db()
     try:
@@ -99,20 +104,19 @@ def purchase():
         balance = sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history)
         if balance < amount: return jsonify({"error": "Insufficient funds"}), 400
 
-        # External API Call - Updated for Amigo API requirements
+        # External API Call
         headers = {
-            'X-API-Key': VTU_API_TOKEN, 
-            'Content-Type': 'application/json'
+            'X-API-Key': VTU_API_TOKEN,
+            'Content-Type': 'application/json',
+            'Idempotency-Key': f"data-{random.randint(100000, 999999)}"
         }
+        
         payload = {
             'network': int(network_id),
             'mobile_number': phone,
             'plan': int(plan_id),
             'Ported_number': True
         }
-        
-        # Using a unique Idempotency-Key as suggested by documentation
-        headers['Idempotency-Key'] = f"data-{random.randint(100000, 999999)}"
 
         response = requests.post(f"{VTU_BASE_URL}/data/", json=payload, headers=headers, timeout=15)
 
@@ -122,8 +126,7 @@ def purchase():
             db.commit()
             return jsonify({"status": "success", "message": "Purchase successful"})
         else:
-            # Return actual provider error message for better debugging
-            error_data = response.json() if response.content else {}
+            error_data = response.json() if response.content else {"message": "No response from provider"}
             return jsonify({"error": "Provider error", "details": error_data}), 400
     except Exception as e:
         return jsonify({"error": f"Server error: {str(e)}"}), 500
