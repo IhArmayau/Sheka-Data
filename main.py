@@ -19,6 +19,7 @@ app = Flask(__name__)
 CORS(app)
 
 # Configuration for Production
+# Set VTU_BASE_URL in your .env to: https://amigo.ng/api
 VTU_API_TOKEN = os.getenv('VTU_API_TOKEN')
 VTU_BASE_URL = os.getenv('VTU_BASE_URL', 'https://amigo.ng/api')
 
@@ -119,10 +120,13 @@ def purchase():
             'Ported_number': True
         }
 
-        # Log request for debugging 400 errors
-        logger.info(f"Sending purchase request to provider: {payload}")
+        # Ensure the final URL is https://amigo.ng/api/data/
+        # We strip trailing slashes from BASE_URL to prevent //data/
+        target_url = f"{VTU_BASE_URL.rstrip('/')}/data/"
+        
+        logger.info(f"Sending purchase request to: {target_url} with payload: {payload}")
 
-        response = requests.post(f"{VTU_BASE_URL}/data/", json=payload, headers=headers, timeout=15)
+        response = requests.post(target_url, json=payload, headers=headers, timeout=15)
 
         if response.status_code == 200:
             new_txn = Transaction(reference=f"PUR_{random.randint(10000, 99999)}", amount=amount, txn_type="Debit", status="Success", user_id=user.id)
