@@ -29,17 +29,25 @@ def get_db():
 # --- Dispatcher for Multi-API Support ---
 def call_provider(provider, network_id, phone, plan_id, amount):
     """Routes the request to the correct provider based on availability."""
-    if provider == 'sme':
-        url = "https://smeapi.com.ng/api/data/"
-        headers = {'Authorization': f'Token {SME_TOKEN}', 'Content-Type': 'application/json'}
-        payload = {'network': int(network_id), 'phone': phone, 'data_plan': int(plan_id), 'ref': f"PUR_{random.randint(10000, 99999)}", 'ported_number': "false"}
-        return requests.post(url, json=payload, headers=headers, timeout=15)
-    else:
-        # Defaults to Amigo
-        url = f"{AMIGO_BASE_URL.rstrip('/')}/data/"
-        headers = {'X-API-Key': AMIGO_TOKEN, 'Content-Type': 'application/json', 'Idempotency-Key': f"data-{random.randint(100000, 999999)}"}
-        payload = {'network': int(network_id), 'mobile_number': phone, 'plan': int(plan_id), 'Ported_number': True}
-        return requests.post(url, json=payload, headers=headers, timeout=15)
+    try:
+        if provider == 'sme':
+            url = "https://smeapi.com.ng/api/data/"
+            headers = {'Authorization': f'Token {SME_TOKEN}', 'Content-Type': 'application/json'}
+            payload = {'network': int(network_id), 'phone': phone, 'data_plan': int(plan_id), 'ref': f"PUR_{random.randint(10000, 99999)}", 'ported_number': "false"}
+            response = requests.post(url, json=payload, headers=headers, timeout=15)
+        else:
+            # Defaults to Amigo
+            url = f"{AMIGO_BASE_URL.rstrip('/')}/data/"
+            headers = {'X-API-Key': AMIGO_TOKEN, 'Content-Type': 'application/json', 'Idempotency-Key': f"data-{random.randint(100000, 999999)}"}
+            payload = {'network': int(network_id), 'mobile_number': phone, 'plan': int(plan_id), 'Ported_number': True}
+            response = requests.post(url, json=payload, headers=headers, timeout=15)
+        
+        # Production Debug Logging
+        logger.info(f"Provider {provider} response: {response.status_code} - {response.text}")
+        return response
+    except Exception as e:
+        logger.error(f"Provider {provider} connection error: {str(e)}")
+        return None
 
 # --- Routes ---
 @app.route("/", methods=["GET"])
@@ -116,14 +124,16 @@ def purchase():
 
         response = call_provider(provider, network_id, phone, plan_id, amount)
 
-        if response.status_code == 200:
+        if response is not None and response.status_code == 200:
             new_txn = Transaction(reference=f"PUR_{random.randint(10000, 99999)}", amount=amount, txn_type="Debit", status="Success", user_id=user.id)
             db.add(new_txn)
             db.commit()
             return jsonify({"status": "success", "message": "Purchase successful"})
         else:
-            return jsonify({"error": "Provider error", "details": response.text}), 400
+            error_details = response.text if response is not None else "Provider connection failed"
+            return jsonify({"error": "Provider error", "details": error_details}), 400
     except Exception as e:
+        logger.error(f"Purchase error: {str(e)}")
         return jsonify({"error": str(e)}), 500
     finally:
         db.close()
