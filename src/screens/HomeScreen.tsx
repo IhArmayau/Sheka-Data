@@ -17,11 +17,7 @@ const promoData = [
 ];
 
 export default function HomeScreen({ navigation, route }) {
-  // Use a fallback to ensure we capture the ID even if passed through different nesting layers
   const userId = route.params?.userId || '';
-
-  // DEBUG LOG: This will tell us if the ID is missing
-  console.log("HomeScreen - Current userId:", userId);
 
   const [balance, setBalance] = useState(0);
   const [showBalance, setShowBalance] = useState(true);
@@ -34,11 +30,9 @@ export default function HomeScreen({ navigation, route }) {
 
   const fetchDashboardData = async () => {
     if (!userId) {
-      console.error("fetchDashboardData: No userId found!");
       setLoading(false);
       return;
     }
-    
     try {
       const [balanceRes, txnRes] = await Promise.all([
         axios.get(`${API_BASE_URL}/api/balance/${userId}`),
@@ -86,7 +80,6 @@ export default function HomeScreen({ navigation, route }) {
         <Text style={styles.greeting}>{getGreeting()}, Habibu 👋</Text>
         <TouchableOpacity><Ionicons name="notifications-outline" size={24} color="#1E293B" /></TouchableOpacity>
       </View>
-
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={fetchDashboardData} />}
@@ -116,9 +109,10 @@ export default function HomeScreen({ navigation, route }) {
             </View>
 
             <View style={styles.grid}>
-              <FeatureButton label="Airtime" iconName="call" onPress={() => navigation.navigate('Purchase', { serviceType: 'Airtime', userId })} />
+              <FeatureButton label="Airtime" iconName="call" onPress={() => navigation.navigate('Airtime', { userId })} />
               <FeatureButton label="Data" iconName="phone-portrait" onPress={() => navigation.navigate('Purchase', { serviceType: 'Data', userId })} />
-              <FeatureButton label="Cable" iconName="tv-outline" onPress={() => navigation.navigate('Purchase', { serviceType: 'Cable', userId })} />
+              {/* UPDATED: Navigates to 'Cable' screen directly */}
+              <FeatureButton label="Cable" iconName="tv-outline" onPress={() => navigation.navigate('Cable', { userId })} />
               <TouchableOpacity style={styles.featureButton} onPress={() => navigation.navigate('Services')}>
                 <View style={styles.iconWrapper}><Ionicons name="apps" size={24} color="#0D9488" /></View>
                 <Text style={styles.buttonText}>More</Text>

@@ -12,9 +12,18 @@ import ServicesScreen from './src/screens/ServicesScreen';
 import WalletScreen from './src/screens/WalletScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import PurchaseScreen from './src/screens/PurchaseScreen';
-import AirtimeScreen from './src/screens/AirtimeScreen'; // Added Airtime import
+import AirtimeScreen from './src/screens/AirtimeScreen';
+import CableScreen from './src/screens/CableScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import SignupScreen from './src/screens/SignupScreen';
+
+// New Service Screen Imports
+import ElectricityScreen from './src/screens/ElectricityScreen';
+import ExamPinsScreen from './src/screens/ExamPinsScreen';
+import ReferralsScreen from './src/screens/ReferralsScreen';
+import SupportScreen from './src/screens/SupportScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
+import BankInfoScreen from './src/screens/BankInfoScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -25,7 +34,16 @@ function HomeStack({ userId }: { userId: string }) {
       <Stack.Screen name="HomeMain" component={HomeScreen} initialParams={{ userId }} />
       <Stack.Screen name="Services" component={ServicesScreen} />
       <Stack.Screen name="Purchase" component={PurchaseScreen} initialParams={{ userId }} />
-      <Stack.Screen name="Airtime" component={AirtimeScreen} /> 
+      <Stack.Screen name="Airtime" component={AirtimeScreen} />
+      <Stack.Screen name="Cable" component={CableScreen} />
+      
+      {/* Registered Service Screens */}
+      <Stack.Screen name="Electricity" component={ElectricityScreen} />
+      <Stack.Screen name="ExamPins" component={ExamPinsScreen} />
+      <Stack.Screen name="Referrals" component={ReferralsScreen} />
+      <Stack.Screen name="Support" component={SupportScreen} />
+      <Stack.Screen name="Settings" component={SettingsScreen} />
+      <Stack.Screen name="BankInfo" component={BankInfoScreen} />
     </Stack.Navigator>
   );
 }

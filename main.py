@@ -36,12 +36,11 @@ def call_provider(provider, network_id, phone, plan_id, amount):
             payload = {'network': int(network_id), 'phone': phone, 'data_plan': int(plan_id), 'ref': f"PUR_{random.randint(10000, 99999)}", 'ported_number': "false"}
             response = requests.post(url, json=payload, headers=headers, timeout=15)
         else:
-            # Defaults to Amigo
             url = f"{AMIGO_BASE_URL.rstrip('/')}/data/"
             headers = {'X-API-Key': AMIGO_TOKEN, 'Content-Type': 'application/json', 'Idempotency-Key': f"data-{random.randint(100000, 999999)}"}
             payload = {'network': int(network_id), 'mobile_number': phone, 'plan': int(plan_id), 'Ported_number': True}
             response = requests.post(url, json=payload, headers=headers, timeout=15)
-        
+
         logger.info(f"Provider {provider} response: {response.status_code} - {response.text}")
         return response
     except Exception as e:
@@ -57,11 +56,104 @@ def home():
 def health_check():
     return jsonify({"status": "online", "timestamp": datetime.now().isoformat()})
 
-@app.route("/api/webhooks/amigo", methods=["POST"])
-def amigo_webhook():
-    event_data = request.get_json()
-    logger.info(f"Received webhook from Amigo: {event_data}")
-    return jsonify({"status": "success"}), 200
+# --- Exam Pin Route ---
+@app.route("/api/exam", methods=["POST"])
+def purchase_exam_pin():
+    data = request.get_json()
+    uid = str(data.get('user_id', '')).strip()
+    amount = float(data.get('amount', 0))
+    submitted_pin = str(data.get('pin', '')).strip()
+    
+    db = get_db()
+    try:
+        user = db.query(User).filter(User.user_id == uid).first()
+        if not user or not user.verify_pin(submitted_pin): 
+            return jsonify({"error": "Invalid user or PIN"}), 401
+
+        history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
+        if sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history) < amount:
+            return jsonify({"error": "Insufficient funds"}), 400
+
+        url = "https://smeapi.com.ng/api/exam/"
+        headers = {'Authorization': f'Token {SME_TOKEN}', 'Content-Type': 'application/json'}
+        payload = {**data, 'ref': f"EXM_{random.randint(10000, 99999)}"}
+        
+        response = requests.post(url, json=payload, headers=headers, timeout=15)
+        
+        if response.status_code == 200:
+            new_txn = Transaction(reference=payload['ref'], amount=amount, txn_type="Debit", status="Success", user_id=user.id)
+            db.add(new_txn); db.commit()
+            return jsonify({"status": "success", "message": "Exam Pin purchased successfully"})
+        return jsonify({"error": "Provider error", "details": response.text}), 400
+    finally:
+        db.close()
+
+# --- Existing Routes ---
+@app.route("/api/electricity/verify", methods=["POST"])
+def verify_electricity():
+    data = request.get_json()
+    url = "https://smeapi.com.ng/api/electricity/verify/"
+    headers = {'Authorization': f'Token {SME_TOKEN}', 'Content-Type': 'application/json'}
+    response = requests.post(url, json=data, headers=headers, timeout=15)
+    return jsonify(response.json()), response.status_code
+
+@app.route("/api/electricity", methods=["POST"])
+def purchase_electricity():
+    data = request.get_json()
+    uid = str(data.get('user_id', '')).strip()
+    amount = float(data.get('amount', 0))
+    submitted_pin = str(data.get('pin', '')).strip()
+    db = get_db()
+    try:
+        user = db.query(User).filter(User.user_id == uid).first()
+        if not user or not user.verify_pin(submitted_pin): return jsonify({"error": "Invalid user or PIN"}), 401
+        history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
+        if sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history) < amount:
+            return jsonify({"error": "Insufficient funds"}), 400
+        url = "https://smeapi.com.ng/api/electricity/"
+        headers = {'Authorization': f'Token {SME_TOKEN}', 'Content-Type': 'application/json'}
+        payload = {**data, 'ref': f"ELE_{random.randint(10000, 99999)}"}
+        response = requests.post(url, json=payload, headers=headers, timeout=15)
+        if response.status_code == 200:
+            new_txn = Transaction(reference=payload['ref'], amount=amount, txn_type="Debit", status="Success", user_id=user.id)
+            db.add(new_txn); db.commit()
+            return jsonify({"status": "success", "message": "Electricity purchase successful"})
+        return jsonify({"error": "Provider error", "details": response.text}), 400
+    finally:
+        db.close()
+
+@app.route("/api/cable/verify", methods=["POST"])
+def verify_cable():
+    data = request.get_json()
+    url = "https://smeapi.com.ng/api/cabletv/verify/"
+    headers = {'Authorization': f'Token {SME_TOKEN}', 'Content-Type': 'application/json'}
+    response = requests.post(url, json=data, headers=headers, timeout=15)
+    return jsonify(response.json()), response.status_code
+
+@app.route("/api/cable", methods=["POST"])
+def purchase_cable():
+    data = request.get_json()
+    uid = str(data.get('user_id', '')).strip()
+    amount = float(data.get('amount', 0))
+    submitted_pin = str(data.get('pin', '')).strip()
+    db = get_db()
+    try:
+        user = db.query(User).filter(User.user_id == uid).first()
+        if not user or not user.verify_pin(submitted_pin): return jsonify({"error": "Invalid user or PIN"}), 401
+        history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
+        if sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history) < amount:
+            return jsonify({"error": "Insufficient funds"}), 400
+        url = "https://smeapi.com.ng/api/cabletv/"
+        headers = {'Authorization': f'Token {SME_TOKEN}', 'Content-Type': 'application/json'}
+        payload = {**data, 'ref': f"CBL_{random.randint(10000, 99999)}"}
+        response = requests.post(url, json=payload, headers=headers, timeout=15)
+        if response.status_code == 200:
+            new_txn = Transaction(reference=payload['ref'], amount=amount, txn_type="Debit", status="Success", user_id=user.id)
+            db.add(new_txn); db.commit()
+            return jsonify({"status": "success", "message": "Cable subscription successful"})
+        return jsonify({"error": "Provider error", "details": response.text}), 400
+    finally:
+        db.close()
 
 @app.route("/api/login", methods=["POST"])
 def login():
@@ -73,10 +165,7 @@ def login():
     try:
         user = db.query(User).filter(User.user_id == phone).first()
         if not user:
-            user = User(user_id=phone)
-            user.set_pin(pin)
-            db.add(user)
-            db.commit()
+            user = User(user_id=phone); user.set_pin(pin); db.add(user); db.commit()
             return jsonify({"status": "success", "message": "Account created", "user_id": user.user_id})
         if user.verify_pin(pin): return jsonify({"status": "success", "access_token": "mock_token_123", "user_id": user.user_id})
         return jsonify({"error": "Invalid PIN"}), 401
@@ -94,8 +183,7 @@ def fund_wallet():
         user = db.query(User).filter(User.user_id == uid).first()
         if not user: return jsonify({"error": "User not found"}), 404
         new_txn = Transaction(reference=f"TXN_{random.randint(10000, 99999)}", amount=float(amount), txn_type="Credit", status="Success", user_id=user.id)
-        db.add(new_txn)
-        db.commit()
+        db.add(new_txn); db.commit()
         return jsonify({"status": "success", "data": {"reference": new_txn.reference, "amount": new_txn.amount}})
     finally:
         db.close()
@@ -107,33 +195,23 @@ def purchase():
     phone = str(data.get('phone', data.get('mobile_number', ''))).strip()
     amount = float(data.get('amount', 0))
     submitted_pin = str(data.get('pin', '')).strip()
-    provider = data.get('provider', 'sme') 
+    provider = data.get('provider', 'sme')
     network_id = data.get('network')
     plan_id = data.get('plan_code', data.get('plan'))
-
     if network_id is None or plan_id is None: return jsonify({"error": "Missing network or plan details"}), 400
     db = get_db()
     try:
         user = db.query(User).filter(User.user_id == uid).first()
         if not user or not user.verify_pin(submitted_pin): return jsonify({"error": "Invalid user or PIN"}), 401
-        
         history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
         if sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history) < amount:
             return jsonify({"error": "Insufficient funds"}), 400
-
         response = call_provider(provider, network_id, phone, plan_id, amount)
-
         if response is not None and response.status_code == 200:
             new_txn = Transaction(reference=f"PUR_{random.randint(10000, 99999)}", amount=amount, txn_type="Debit", status="Success", user_id=user.id)
-            db.add(new_txn)
-            db.commit()
+            db.add(new_txn); db.commit()
             return jsonify({"status": "success", "message": "Purchase successful"})
-        else:
-            error_details = response.text if response is not None else "Provider connection failed"
-            return jsonify({"error": "Provider error", "details": error_details}), 400
-    except Exception as e:
-        logger.error(f"Purchase error: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": "Provider error", "details": response.text if response is not None else "Failed"}), 400
     finally:
         db.close()
 
@@ -145,31 +223,23 @@ def purchase_airtime():
     amount = float(data.get('amount', 0))
     submitted_pin = str(data.get('pin', '')).strip()
     network_id = data.get('network')
-
-    if not phone or amount <= 0 or not network_id: return jsonify({"error": "Missing required details"}), 400
+    if not phone or amount <= 0 or not network_id: return jsonify({"error": "Missing details"}), 400
     db = get_db()
     try:
         user = db.query(User).filter(User.user_id == uid).first()
         if not user or not user.verify_pin(submitted_pin): return jsonify({"error": "Invalid user or PIN"}), 401
-        
         history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
         if sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history) < amount:
             return jsonify({"error": "Insufficient funds"}), 400
-
         url = "https://smeapi.com.ng/api/airtime/"
         headers = {'Authorization': f'Token {SME_TOKEN}', 'Content-Type': 'application/json'}
         payload = {'network': int(network_id), 'phone': phone, 'amount': amount, 'ref': f"AIR_{random.randint(10000, 99999)}"}
-        
         response = requests.post(url, json=payload, headers=headers, timeout=15)
-        
         if response.status_code == 200:
             new_txn = Transaction(reference=payload['ref'], amount=amount, txn_type="Debit", status="Success", user_id=user.id)
-            db.add(new_txn)
-            db.commit()
+            db.add(new_txn); db.commit()
             return jsonify({"status": "success", "message": "Airtime purchase successful"})
         return jsonify({"error": "Provider error", "details": response.text}), 400
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
     finally:
         db.close()
 
@@ -205,8 +275,7 @@ def set_pin():
     try:
         user = db.query(User).filter(User.user_id == uid).first()
         if not user: return jsonify({"error": "User not found"}), 404
-        user.set_pin(pin)
-        db.commit()
+        user.set_pin(pin); db.commit()
         return jsonify({"status": "success", "message": "PIN updated"})
     finally:
         db.close()

@@ -3,7 +3,6 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView, SafeAreaView } fr
 import { Ionicons } from '@expo/vector-icons';
 
 export default function ServicesScreen({ navigation }) {
-  // Define your services here to make them easy to manage
   const services = [
     { label: 'Electricity', icon: 'flash', screen: 'Electricity' },
     { label: 'Exam Pins', icon: 'document-text-outline', screen: 'ExamPins' },
@@ -31,12 +30,8 @@ export default function ServicesScreen({ navigation }) {
               label={service.label}
               icon={service.icon as any}
               onPress={() => {
-                // Check if screen exists before navigating
-                if (navigation.getState().routeNames.includes(service.screen)) {
-                  navigation.navigate(service.screen);
-                } else {
-                  console.log(`Screen ${service.screen} not yet implemented.`);
-                }
+                // Navigates to the screen defined in the service object
+                navigation.navigate(service.screen);
               }}
             />
           ))}
@@ -84,7 +79,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
-    elevation: 2 // Shadow for Android
+    elevation: 2
   },
   label: { fontSize: 13, fontWeight: '600', color: '#475569', textAlign: 'center' }
 });
