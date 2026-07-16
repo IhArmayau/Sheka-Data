@@ -42,7 +42,6 @@ def call_provider(provider, network_id, phone, plan_id, amount):
             payload = {'network': int(network_id), 'mobile_number': phone, 'plan': int(plan_id), 'Ported_number': True}
             response = requests.post(url, json=payload, headers=headers, timeout=15)
         
-        # Production Debug Logging
         logger.info(f"Provider {provider} response: {response.status_code} - {response.text}")
         return response
     except Exception as e:
@@ -108,7 +107,7 @@ def purchase():
     phone = str(data.get('phone', data.get('mobile_number', ''))).strip()
     amount = float(data.get('amount', 0))
     submitted_pin = str(data.get('pin', '')).strip()
-    provider = data.get('provider', 'amigo') 
+    provider = data.get('provider', 'sme') 
     network_id = data.get('network')
     plan_id = data.get('plan_code', data.get('plan'))
 
@@ -134,6 +133,42 @@ def purchase():
             return jsonify({"error": "Provider error", "details": error_details}), 400
     except Exception as e:
         logger.error(f"Purchase error: {str(e)}")
+        return jsonify({"error": str(e)}), 500
+    finally:
+        db.close()
+
+@app.route("/api/airtime", methods=["POST"])
+def purchase_airtime():
+    data = request.get_json()
+    uid = str(data.get('user_id', '')).strip()
+    phone = str(data.get('phone', '')).strip()
+    amount = float(data.get('amount', 0))
+    submitted_pin = str(data.get('pin', '')).strip()
+    network_id = data.get('network')
+
+    if not phone or amount <= 0 or not network_id: return jsonify({"error": "Missing required details"}), 400
+    db = get_db()
+    try:
+        user = db.query(User).filter(User.user_id == uid).first()
+        if not user or not user.verify_pin(submitted_pin): return jsonify({"error": "Invalid user or PIN"}), 401
+        
+        history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
+        if sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history) < amount:
+            return jsonify({"error": "Insufficient funds"}), 400
+
+        url = "https://smeapi.com.ng/api/airtime/"
+        headers = {'Authorization': f'Token {SME_TOKEN}', 'Content-Type': 'application/json'}
+        payload = {'network': int(network_id), 'phone': phone, 'amount': amount, 'ref': f"AIR_{random.randint(10000, 99999)}"}
+        
+        response = requests.post(url, json=payload, headers=headers, timeout=15)
+        
+        if response.status_code == 200:
+            new_txn = Transaction(reference=payload['ref'], amount=amount, txn_type="Debit", status="Success", user_id=user.id)
+            db.add(new_txn)
+            db.commit()
+            return jsonify({"status": "success", "message": "Airtime purchase successful"})
+        return jsonify({"error": "Provider error", "details": response.text}), 400
+    except Exception as e:
         return jsonify({"error": str(e)}), 500
     finally:
         db.close()

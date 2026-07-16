@@ -12,6 +12,7 @@ import ServicesScreen from './src/screens/ServicesScreen';
 import WalletScreen from './src/screens/WalletScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import PurchaseScreen from './src/screens/PurchaseScreen';
+import AirtimeScreen from './src/screens/AirtimeScreen'; // Added Airtime import
 import LoginScreen from './src/screens/LoginScreen';
 import SignupScreen from './src/screens/SignupScreen';
 
@@ -24,6 +25,7 @@ function HomeStack({ userId }: { userId: string }) {
       <Stack.Screen name="HomeMain" component={HomeScreen} initialParams={{ userId }} />
       <Stack.Screen name="Services" component={ServicesScreen} />
       <Stack.Screen name="Purchase" component={PurchaseScreen} initialParams={{ userId }} />
+      <Stack.Screen name="Airtime" component={AirtimeScreen} /> 
     </Stack.Navigator>
   );
 }
