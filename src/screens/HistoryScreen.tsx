@@ -5,7 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import axios from 'axios';
 
 // Updated to your live Render production URL
-const API_BASE_URL = 'https://sheka-data.onrender.com';
+const API_BASE_URL = 'https://iharmayau-shekadata.hf.space';
 
 // Pre-calculating constants for performance
 const ITEM_HEIGHT = 75; 

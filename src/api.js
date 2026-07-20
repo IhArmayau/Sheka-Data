@@ -1,9 +1,9 @@
 // src/api.js
-const BASE_URL = "https://sheka-data.onrender.com";
+const BASE_URL = "https://iharmayau-shekadata.hf.space";
 
 export const api = {
   // Use this for Login
-  login: (phone, password) => 
+  login: (phone, password) =>
     fetch(`${BASE_URL}/api/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -11,10 +11,10 @@ export const api = {
     }).then(res => res.json()),
 
   // Use this for checking balance
-  getBalance: (userId) => 
+  getBalance: (userId) =>
     fetch(`${BASE_URL}/api/balance/${userId}`).then(res => res.json()),
-    
+
   // Use this for transactions
-  getTransactions: (userId) => 
+  getTransactions: (userId) =>
     fetch(`${BASE_URL}/api/transactions/${userId}`).then(res => res.json()),
 };

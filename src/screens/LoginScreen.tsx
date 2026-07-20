@@ -3,7 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator,
 import axios from 'axios';
 
 // Updated to your live Render URL
-const API_BASE_URL = 'https://sheka-data.onrender.com';
+const API_BASE_URL = 'https://iharmayau-shekadata.hf.space';
 
 export default function LoginScreen({ navigation, onLoginSuccess }: any) {
   const [phone, setPhone] = useState('');

@@ -6,7 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import axios from 'axios';
 
 const { width } = Dimensions.get('window');
-const API_BASE_URL = 'https://sheka-data.onrender.com';
+const API_BASE_URL = 'https://iharmayau-shekadata.hf.space';
 
 const promoData = [
   { id: '1', title: 'Welcome to Sheka Data', cta: 'Fast • Secure • Affordable 🚀', icon: 'rocket' },

@@ -3,7 +3,7 @@ import { View, TextInput, TouchableOpacity, Text, StyleSheet, Alert, ActivityInd
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 
-const API_BASE_URL = 'https://sheka-data.onrender.com';
+const API_BASE_URL = 'https://iharmayau-shekadata.hf.space';
 
 const CABLE_PROVIDERS = [
   { id: 'dstv', name: 'DStv' },

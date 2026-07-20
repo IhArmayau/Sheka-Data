@@ -16,7 +16,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import axios from 'axios';
 
 // Live production URL
-const API_BASE_URL = 'https://sheka-data.onrender.com';
+const API_BASE_URL = 'https://iharmayau-shekadata.hf.space';
 
 export default function WalletScreen({ route }) {
   // Extract userId from navigation route params
