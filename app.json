@@ -4,18 +4,22 @@
     "slug": "my-exchange-app",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/images/sheka.png",
     "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/images/sheka.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1E293B"
+    },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.armayau.shekadata"
+      "bundleIdentifier": "com.armayau.shekadata",
+      "icon": "./assets/images/sheka.png"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0f172a",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#1E293B",
+        "foregroundImage": "./assets/images/sheka.png",
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.armayau.shekadata"
@@ -35,6 +39,7 @@
         "expo-build-properties",
         {
           "android": {
+            "usesCleartextTraffic": true,
             "extraMavenRepos": [
               "https://maven.google.com",
               "https://jitpack.io"
@@ -42,6 +47,8 @@
           }
         }
       ],
+      "expo-secure-store",
+      "expo-sharing"
     ]
   }
 }

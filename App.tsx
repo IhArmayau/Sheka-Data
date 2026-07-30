@@ -8,22 +8,33 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 
 import HomeScreen from './src/screens/HomeScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
-import ServicesScreen from './src/screens/ServicesScreen';
 import WalletScreen from './src/screens/WalletScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import AccountSettingsScreen from './src/screens/AccountSettingsScreen';
+import SecurityScreen from './src/screens/SecurityScreen';
 import PurchaseScreen from './src/screens/PurchaseScreen';
 import AirtimeScreen from './src/screens/AirtimeScreen';
 import CableScreen from './src/screens/CableScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import SignupScreen from './src/screens/SignupScreen';
+import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
+import ServicesScreen from './src/screens/ServicesScreen';
+import NotificationsScreen from './src/screens/NotificationsScreen';
 
-// New Service Screen Imports
+// Service Screen Imports
 import ElectricityScreen from './src/screens/ElectricityScreen';
 import ExamPinsScreen from './src/screens/ExamPinsScreen';
 import ReferralsScreen from './src/screens/ReferralsScreen';
 import SupportScreen from './src/screens/SupportScreen';
-import SettingsScreen from './src/screens/SettingsScreen';
-import BankInfoScreen from './src/screens/BankInfoScreen';
+
+// Verification Menu, Dynamic Form & Slip Preview Screen Imports
+import VerificationMenuScreen from './src/screens/VerificationMenuScreen';
+import VerificationFormScreen from './src/screens/VerificationFormScreen';
+import SlipPreviewScreen from './src/screens/SlipPreviewScreen';
+
+// PIN Screen Imports
+import PinVerificationScreen from './src/screens/PinVerificationScreen';
+import CreatePinScreen from './src/screens/CreatePinScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -32,18 +43,28 @@ function HomeStack({ userId }: { userId: string }) {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, cardStyle: { backgroundColor: '#F8FAFC' } }}>
       <Stack.Screen name="HomeMain" component={HomeScreen} initialParams={{ userId }} />
+      <Stack.Screen name="Notifications" component={NotificationsScreen} initialParams={{ userId }} />
       <Stack.Screen name="Services" component={ServicesScreen} />
+      <Stack.Screen name="AccountSettings" component={AccountSettingsScreen} initialParams={{ userId }} />
+      <Stack.Screen name="Security" component={SecurityScreen} initialParams={{ userId }} />
       <Stack.Screen name="Purchase" component={PurchaseScreen} initialParams={{ userId }} />
-      <Stack.Screen name="Airtime" component={AirtimeScreen} />
-      <Stack.Screen name="Cable" component={CableScreen} />
-      
+      <Stack.Screen name="Airtime" component={AirtimeScreen} initialParams={{ userId }} />
+      <Stack.Screen name="Cable" component={CableScreen} initialParams={{ userId }} />
+
       {/* Registered Service Screens */}
-      <Stack.Screen name="Electricity" component={ElectricityScreen} />
-      <Stack.Screen name="ExamPins" component={ExamPinsScreen} />
-      <Stack.Screen name="Referrals" component={ReferralsScreen} />
-      <Stack.Screen name="Support" component={SupportScreen} />
-      <Stack.Screen name="Settings" component={SettingsScreen} />
-      <Stack.Screen name="BankInfo" component={BankInfoScreen} />
+      <Stack.Screen name="Electricity" component={ElectricityScreen} initialParams={{ userId }} />
+      <Stack.Screen name="ExamPins" component={ExamPinsScreen} initialParams={{ userId }} />
+      <Stack.Screen name="Referrals" component={ReferralsScreen} initialParams={{ userId }} />
+      <Stack.Screen name="Support" component={SupportScreen} initialParams={{ userId }} />
+
+      {/* Verification Menu, Dynamic Form & Slip Preview Screens */}
+      <Stack.Screen name="VerificationMenu" component={VerificationMenuScreen} initialParams={{ userId }} />
+      <Stack.Screen name="VerificationForm" component={VerificationFormScreen} initialParams={{ userId }} />
+      <Stack.Screen name="SlipPreview" component={SlipPreviewScreen} />
+
+      {/* PIN Screens */}
+      <Stack.Screen name="PinVerification" component={PinVerificationScreen} />
+      <Stack.Screen name="CreatePin" component={CreatePinScreen} />
     </Stack.Navigator>
   );
 }
@@ -112,6 +133,7 @@ export default function App() {
                 )}
               </Stack.Screen>
               <Stack.Screen name="Signup" component={SignupScreen} />
+              <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
             </>
           ) : (
             <Stack.Screen name="App">

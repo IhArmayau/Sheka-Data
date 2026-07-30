@@ -18,8 +18,13 @@ class User(Base):
     user_id = Column(String, unique=True, index=True)
     pin_hash = Column(String, nullable=True)
 
-    # Relationship to transactions
-    transactions = relationship("Transaction", back_populates="owner")
+    # Monnify Reserved Account Fields
+    monnify_account_number = Column(String, nullable=True)
+    monnify_bank_name = Column(String, nullable=True)
+    monnify_account_name = Column(String, nullable=True)
+
+    # Strict isolation: Relationship to ensure a user only sees their own transactions
+    transactions = relationship("Transaction", back_populates="owner", cascade="all, delete-orphan")
 
     def set_pin(self, pin):
         """Hashes the full PIN before saving to the database."""
@@ -42,8 +47,8 @@ class Transaction(Base):
     description = Column(String, nullable=True)
     date = Column(DateTime, default=datetime.now)
 
-    # Foreign key link
-    user_id = Column(Integer, ForeignKey("users.id"))
+    # Secure foreign key tying every transaction strictly to a specific user id
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     owner = relationship("User", back_populates="transactions")
 
 # Create the tables in the database

@@ -6,140 +6,151 @@ import {
   SafeAreaView,
   TouchableOpacity,
   Alert,
-  TextInput,
-  KeyboardAvoidingView,
-  Platform,
-  Keyboard,
-  TouchableWithoutFeedback
+  Clipboard,
+  ScrollView,
+  RefreshControl
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import axios from 'axios';
+import { mockApi } from '../mockApi';
 
-// Live production URL
-const API_BASE_URL = 'https://iharmayau-shekadata.hf.space';
-
-export default function WalletScreen({ route }) {
-  // Extract userId from navigation route params
+export default function WalletScreen({ route }: any) {
   const userId = route?.params?.userId || '';
-  
   const [loading, setLoading] = useState(false);
-  const [amount, setAmount] = useState('');
   const [balance, setBalance] = useState(0);
+  const [accountNumber, setAccountNumber] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [accountName, setAccountName] = useState('');
 
-  // Use useCallback to memoize the function
-  const fetchBalance = useCallback(async () => {
+  const fetchWalletData = useCallback(async () => {
     if (!userId) return;
-    try {
-      const response = await axios.get(`${API_BASE_URL}/api/balance/${userId}`);
-      setBalance(response.data.balance);
-    } catch (error) {
-      console.error("Error fetching balance:", error);
-    }
-  }, [userId]);
-
-  // useFocusEffect runs every time this screen comes into view
-  useFocusEffect(
-    useCallback(() => {
-      fetchBalance();
-    }, [fetchBalance])
-  );
-
-  const handleFundWallet = async () => {
-    Keyboard.dismiss();
-    if (!amount || parseFloat(amount) <= 0) {
-      Alert.alert('Invalid Amount', 'Please enter a valid amount.');
-      return;
-    }
-    if (!userId) {
-      Alert.alert('Error', 'User ID not found.');
-      return;
-    }
-
     setLoading(true);
     try {
-      const response = await axios.post(`${API_BASE_URL}/api/fund-wallet`, {
-        user_id: userId,
-        amount: parseFloat(amount),
-        payment_method: 'card'
+      // Fetch Balance
+      const balResponse: any = await mockApi.get(`/api/balance/${userId}`);
+      const balData = balResponse?.balance ?? balResponse?.data?.balance ?? 0;
+      setBalance(balData);
+
+      // Fetch or Generate Dedicated Reserved Account
+      const accResponse: any = await mockApi.post(`/api/monnify/reserve-account`, {
+        user_id: userId
       });
-      Alert.alert('Success', 'Payment initialized: ' + response.data.data.reference);
-      setAmount('');
-      // Manually refresh balance after success
-      fetchBalance();
+      const accData = accResponse?.data || accResponse;
+      if (accData?.account_number) {
+        setAccountNumber(accData.account_number);
+        setBankName(accData.bank_name || 'Monnify Bank');
+        setAccountName(accData.account_name || `User ${userId}`);
+      }
     } catch (error) {
-      console.error(error);
-      Alert.alert('Connection Error', 'Could not reach the server.');
+      console.error("Error fetching wallet data:", error);
     } finally {
       setLoading(false);
     }
+  }, [userId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchWalletData();
+    }, [fetchWalletData])
+  );
+
+  const copyToClipboard = (text: string) => {
+    Clipboard.setString(text);
+    Alert.alert('Copied', 'Account number copied to clipboard!');
   };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
+      <ScrollView
+        contentContainerStyle={styles.container}
+        refreshControl={
+          <RefreshControl refreshing={loading} onRefresh={fetchWalletData} tintColor="#0D9488" />
+        }
       >
-        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-          <View style={styles.container}>
-            <Text style={styles.headerTitle}>Fund Wallet</Text>
-            <View style={styles.card}>
-              <Text style={styles.label}>Available Balance</Text>
-              <Text style={styles.amount}>₦ {balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text>
-            </View>
+        <Text style={styles.headerTitle}>My Wallet</Text>
+        
+        {/* Balance Card */}
+        <View style={styles.card}>
+          <Text style={styles.label}>Available Balance</Text>
+          <Text style={styles.amount}>₦ {balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text>
+        </View>
 
-            <TextInput
-              style={styles.input}
-              placeholder="Enter amount (e.g., 500)"
-              placeholderTextColor="#94A3B8"
-              keyboardType="numeric"
-              value={amount}
-              onChangeText={setAmount}
-            />
+        {/* Dedicated Account Card */}
+        <View style={styles.accountCard}>
+          <Text style={styles.accountCardTitle}>Fund via Bank Transfer</Text>
+          <Text style={styles.accountInstructions}>
+            Transfer money to your permanent account number below. Your wallet will be credited automatically.
+          </Text>
 
-            <TouchableOpacity
-              style={styles.actionButton}
-              onPress={handleFundWallet}
-              disabled={loading}
-            >
-              <Text style={styles.buttonText}>
-                {loading ? 'Processing...' : 'Continue to Payment'}
-              </Text>
-            </TouchableOpacity>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Bank Name:</Text>
+            <Text style={styles.detailValue}>{bankName || 'Loading...'}</Text>
           </View>
-        </TouchableWithoutFeedback>
-      </KeyboardAvoidingView>
+
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Account Name:</Text>
+            <Text style={styles.detailValue}>{accountName || 'Loading...'}</Text>
+          </View>
+
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Account Number:</Text>
+            <Text style={styles.accountNumberText}>{accountNumber || 'Generating...'}</Text>
+          </View>
+
+          {accountNumber ? (
+            <TouchableOpacity
+              style={styles.copyButton}
+              onPress={() => copyToClipboard(accountNumber)}
+            >
+              <Text style={styles.copyButtonText}>Copy Account Number</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20 },
+  container: { padding: 20 },
   headerTitle: { fontSize: 22, fontWeight: '700', color: '#1E293B', marginBottom: 20 },
   card: {
     backgroundColor: '#1E293B',
-    padding: 30,
+    padding: 25,
     borderRadius: 24,
     alignItems: 'center',
-    elevation: 3
+    elevation: 3,
+    marginBottom: 20
   },
   label: { color: '#94A3B8', fontSize: 14 },
-  amount: { color: '#FFFFFF', fontSize: 36, fontWeight: '800', marginTop: 8 },
-  input: {
+  amount: { color: '#FFFFFF', fontSize: 32, fontWeight: '800', marginTop: 8 },
+  accountCard: {
     backgroundColor: '#FFFFFF',
-    padding: 18,
-    borderRadius: 16,
-    marginTop: 20,
+    padding: 20,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    fontSize: 16
+    elevation: 1
   },
-  actionButton: {
-    backgroundColor: '#0D9488',
-    padding: 18,
-    borderRadius: 16,
+  accountCardTitle: { fontSize: 18, fontWeight: '700', color: '#1E293B', marginBottom: 8 },
+  accountInstructions: { color: '#64748B', fontSize: 13, marginBottom: 15, lineHeight: 18 },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9'
+  },
+  detailLabel: { color: '#64748B', fontSize: 14, fontWeight: '500' },
+  detailValue: { color: '#1E293B', fontSize: 14, fontWeight: '600' },
+  accountNumberText: { color: '#0D9488', fontSize: 16, fontWeight: '800' },
+  copyButton: {
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#CCFBF1',
+    padding: 14,
+    borderRadius: 12,
     alignItems: 'center',
-    marginTop: 25
+    marginTop: 20
   },
-  buttonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 16 }
+  copyButtonText: { color: '#0D9488', fontWeight: '700', fontSize: 14 }
 });

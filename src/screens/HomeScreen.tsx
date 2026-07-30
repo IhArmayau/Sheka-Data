@@ -1,45 +1,67 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, Dimensions, ScrollView, RefreshControl, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, Dimensions, ScrollView, RefreshControl, ActivityIndicator, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import axios from 'axios';
+import { mockApi } from '../mockApi';
 
 const { width } = Dimensions.get('window');
-const API_BASE_URL = 'https://iharmayau-shekadata.hf.space';
 
 const promoData = [
   { id: '1', title: 'Welcome to Sheka Data', cta: 'Fast • Secure • Affordable 🚀', icon: 'rocket' },
-  { id: '2', title: 'MTN SME Data', cta: 'From ₦450/GB 📶', icon: 'wifi' },
+  { id: '2', title: 'MTN SME Data', cta: 'From ₦280/GB 📶', icon: 'wifi' },
   { id: '3', title: 'Refer & Earn', cta: 'Invite friends & earn rewards 🎁', icon: 'people' },
   { id: '4', title: '24/7 Instant Delivery', cta: 'Purchase in seconds ⚡', icon: 'flash' },
   { id: '5', title: 'Fund Wallet', cta: 'Top up instantly via transfer 💳', icon: 'wallet' },
 ];
 
-export default function HomeScreen({ navigation, route }) {
+export default function HomeScreen({ navigation, route }: any) {
   const userId = route.params?.userId || '';
 
-  const [balance, setBalance] = useState(0);
+  const [balance, setBalance] = useState(25400);
   const [showBalance, setShowBalance] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [transactions, setTransactions] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [userName, setUserName] = useState('Habibu');
+
   const flatListRef = useRef<FlatList>(null);
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = async (isRefresh = false) => {
     if (!userId) {
       setLoading(false);
       return;
     }
+
+    if (isRefresh) {
+      setRefreshing(true);
+    }
+
     try {
-      const [balanceRes, txnRes] = await Promise.all([
-        axios.get(`${API_BASE_URL}/api/balance/${userId}`),
-        axios.get(`${API_BASE_URL}/api/transactions/${userId}`)
+      const [balanceRes, txnRes, profileRes] = await Promise.all([
+        mockApi.get(`/api/balance/${userId}`),
+        mockApi.get(`/api/transactions/${userId}`),
+        mockApi.get(`/api/user/profile`, { params: { user_id: userId } }).catch(() => null)
       ]);
-      setBalance(balanceRes.data.balance);
-      setTransactions(txnRes.data.transactions);
+
+      const balData = typeof balanceRes.json === 'function' ? await balanceRes.json() : balanceRes.data;
+      const txnData = typeof txnRes.json === 'function' ? await txnRes.json() : txnRes.data;
+      const profileData = profileRes ? (typeof profileRes.json === 'function' ? await profileRes.json() : profileRes.data) : null;
+
+      setBalance(balData?.balance ?? 25400);
+      setTransactions(txnData?.transactions ?? []);
+
+      if (profileData) {
+        const fullName = profileData.name || profileData.fullName || profileData.username || '';
+        if (fullName) {
+          // Extract first name for the greeting
+          const firstName = fullName.trim().split(' ')[0];
+          setUserName(firstName);
+        }
+      }
+
       setError(false);
     } catch (err) {
       console.error("Dashboard fetch error:", err);
@@ -77,19 +99,28 @@ export default function HomeScreen({ navigation, route }) {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
-        <Text style={styles.greeting}>{getGreeting()}, Habibu 👋</Text>
-        <TouchableOpacity><Ionicons name="notifications-outline" size={24} color="#1E293B" /></TouchableOpacity>
+        <View style={styles.headerLeft}>
+          <Image
+            source={require('../../assets/images/sheka.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+          <Text style={styles.greeting}>{getGreeting()}, {userName} 👋</Text>
+        </View>
+        <TouchableOpacity onPress={() => navigation.navigate('Notifications')}>
+          <Ionicons name="notifications-outline" size={24} color="#1E293B" />
+        </TouchableOpacity>
       </View>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={fetchDashboardData} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchDashboardData(true)} />}
       >
         {loading ? (
           <ActivityIndicator size="large" color="#0D9488" style={{ marginTop: 50 }} />
         ) : error ? (
           <View style={styles.errorContainer}>
             <Text style={styles.errorText}>Unable to load dashboard.</Text>
-            <TouchableOpacity style={styles.retryBtn} onPress={fetchDashboardData}>
+            <TouchableOpacity style={styles.retryBtn} onPress={() => fetchDashboardData(true)}>
               <Text style={styles.retryText}>Retry Connection</Text>
             </TouchableOpacity>
           </View>
@@ -103,7 +134,7 @@ export default function HomeScreen({ navigation, route }) {
                   <MaterialIcons name={showBalance ? "visibility" : "visibility-off"} size={24} color="#94A3B8" />
                 </TouchableOpacity>
               </View>
-              <TouchableOpacity style={styles.addMoneyBtn} onPress={() => navigation.navigate('Wallet')}>
+              <TouchableOpacity style={styles.addMoneyBtn} onPress={() => navigation.navigate('Wallet', { userId })}>
                 <Text style={styles.addMoneyText}>+ Add Money</Text>
               </TouchableOpacity>
             </View>
@@ -113,7 +144,7 @@ export default function HomeScreen({ navigation, route }) {
               <FeatureButton label="Data" iconName="phone-portrait" onPress={() => navigation.navigate('Purchase', { serviceType: 'Data', userId })} />
               {/* UPDATED: Navigates to 'Cable' screen directly */}
               <FeatureButton label="Cable" iconName="tv-outline" onPress={() => navigation.navigate('Cable', { userId })} />
-              <TouchableOpacity style={styles.featureButton} onPress={() => navigation.navigate('Services')}>
+              <TouchableOpacity style={styles.featureButton} onPress={() => navigation.navigate('Services', { userId })}>
                 <View style={styles.iconWrapper}><Ionicons name="apps" size={24} color="#0D9488" /></View>
                 <Text style={styles.buttonText}>More</Text>
               </TouchableOpacity>
@@ -150,17 +181,17 @@ export default function HomeScreen({ navigation, route }) {
 
             <View style={styles.historyContainer}>
               <Text style={styles.sectionTitle}>Recent Transactions</Text>
-              {transactions.slice(0, 3).map((item: any) => (
-                <View key={item.reference} style={styles.transactionItem}>
+              {transactions.slice(0, 3).map((item: any, idx: number) => (
+                <View key={item.reference || idx} style={styles.transactionItem}>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                     <Ionicons name="wallet" size={20} color="#64748B" style={{ marginRight: 12 }} />
                     <View>
                       <Text style={styles.transTitle}>{item.type === 'Debit' ? 'Purchase' : 'Wallet Funding'}</Text>
-                      <Text style={styles.transDate}>{item.date}</Text>
+                      <Text style={styles.transDate}>{item.date || 'Today'}</Text>
                     </View>
                   </View>
                   <Text style={{ color: item.type === 'Debit' ? '#DC2626' : '#0D9488', fontWeight: '700' }}>
-                    {item.type === 'Debit' ? '-' : '+'}₦{item.amount.toLocaleString()}
+                    {item.type === 'Debit' ? '-' : '+'}₦{(item.amount || 0).toLocaleString()}
                   </Text>
                 </View>
               ))}
@@ -172,7 +203,7 @@ export default function HomeScreen({ navigation, route }) {
   );
 }
 
-function FeatureButton({ label, iconName, onPress }) {
+function FeatureButton({ label, iconName, onPress }: any) {
   return (
     <TouchableOpacity style={styles.featureButton} onPress={onPress}>
       <View style={styles.iconWrapper}><Ionicons name={iconName} size={24} color="#0D9488" /></View>
@@ -183,7 +214,9 @@ function FeatureButton({ label, iconName, onPress }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', padding: 20 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20 },
+  headerLeft: { flexDirection: 'row', alignItems: 'center' },
+  logo: { width: 34, height: 34, borderRadius: 17, marginRight: 10, backgroundColor: '#E2E8F0' },
   greeting: { fontSize: 20, fontWeight: '700', color: '#1E293B' },
   premiumCard: { backgroundColor: '#1E293B', margin: 20, padding: 24, borderRadius: 24 },
   cardLabel: { color: '#94A3B8', fontSize: 12 },

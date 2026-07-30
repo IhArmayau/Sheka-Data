@@ -1,5 +1,5 @@
 // src/api.js
-const BASE_URL = "https://iharmayau-shekadata.hf.space";
+const BASE_URL = "https://sheka-data.onrender.com";
 
 export const api = {
   // Use this for Login

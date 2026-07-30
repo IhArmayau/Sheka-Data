@@ -8,8 +8,7 @@ export default function ServicesScreen({ navigation }) {
     { label: 'Exam Pins', icon: 'document-text-outline', screen: 'ExamPins' },
     { label: 'Referrals', icon: 'gift-outline', screen: 'Referrals' },
     { label: 'Support', icon: 'headset-outline', screen: 'Support' },
-    { label: 'Settings', icon: 'settings-outline', screen: 'Settings' },
-    { label: 'Bank Info', icon: 'card-outline', screen: 'BankInfo' },
+    { label: 'Verification Services', icon: 'shield-checkmark-outline', screen: 'VerificationMenu' },
   ];
 
   return (

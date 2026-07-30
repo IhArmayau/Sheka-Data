@@ -2,21 +2,18 @@ import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, SafeAreaView, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import axios from 'axios';
-
-// Updated to your live Render production URL
-const API_BASE_URL = 'https://iharmayau-shekadata.hf.space';
+import { mockApi } from '../mockApi';
 
 // Pre-calculating constants for performance
-const ITEM_HEIGHT = 75; 
-const ITEM_MARGIN = 12; 
+const ITEM_HEIGHT = 75;
+const ITEM_MARGIN = 12;
 const TOTAL_ITEM_SIZE = ITEM_HEIGHT + ITEM_MARGIN;
 
-export default function HistoryScreen({ route }) {
+export default function HistoryScreen({ route }: any) {
   // Extract userId from navigation params passed from App.tsx
   const userId = route?.params?.userId || '';
 
-  const [transactions, setTransactions] = useState([]);
+  const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -28,8 +25,10 @@ export default function HistoryScreen({ route }) {
     setLoading(true);
     setError(false);
     try {
-      const response = await axios.get(`${API_BASE_URL}/api/transactions/${userId}`);
-      setTransactions(response.data.transactions);
+      const response: any = await mockApi.get(`/api/transactions/${userId}`);
+      // Safely parse transactions from any response structure
+      const txList = response?.transactions || response?.data?.transactions || (Array.isArray(response) ? response : []);
+      setTransactions(txList);
     } catch (error) {
       console.error("Failed to fetch transactions:", error);
       setError(true);
@@ -47,7 +46,6 @@ export default function HistoryScreen({ route }) {
   return (
     <SafeAreaView style={styles.container}>
       <Text style={styles.title}>Transaction History</Text>
-
       {loading ? (
         <ActivityIndicator size="large" color="#0D9488" style={{ marginTop: 50 }} />
       ) : error ? (
@@ -60,7 +58,7 @@ export default function HistoryScreen({ route }) {
       ) : (
         <FlatList
           data={transactions}
-          keyExtractor={(item: any) => item.reference}
+          keyExtractor={(item: any, index) => item.reference || index.toString()}
           showsVerticalScrollIndicator={false}
           bounces={false}
           getItemLayout={(data, index) => ({
@@ -81,11 +79,11 @@ export default function HistoryScreen({ route }) {
                 </View>
                 <View style={styles.textContainer}>
                   <Text style={styles.itemTitle}>{item.type === 'Debit' ? 'Purchase' : 'Wallet Funding'}</Text>
-                  <Text style={styles.itemDate}>{item.date}</Text>
+                  <Text style={styles.itemDate}>{item.date || 'Today'}</Text>
                 </View>
               </View>
               <Text style={[styles.amount, { color: item.type === 'Debit' ? '#DC2626' : '#0D9488' }]}>
-                {item.type === 'Debit' ? '-' : '+'}₦{item.amount.toLocaleString()}
+                {item.type === 'Debit' ? '-' : '+'}₦{(item.amount || 0).toLocaleString()}
               </Text>
             </View>
           )}
