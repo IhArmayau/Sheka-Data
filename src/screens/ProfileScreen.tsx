@@ -8,7 +8,7 @@ export default function ProfileScreen({ navigation, onLogout, route }: { navigat
 
   const [user, setUser] = useState({
     name: 'Loading...',
-    email: 'Loading...'
+    phone: userId || 'Loading...'
   });
   const [loading, setLoading] = useState(true);
 
@@ -21,18 +21,18 @@ export default function ProfileScreen({ navigation, onLogout, route }: { navigat
       setLoading(true);
       const response: any = await mockApi.get(`/api/user/profile`, { params: { user_id: userId } });
       const userData = response?.data || response;
-      
+
       if (userData) {
         setUser({
           name: userData.name || userData.fullName || userData.username || 'User',
-          email: userData.email || 'No email available'
+          phone: userData.phone || userData.user_id || userId || 'No phone number'
         });
       }
     } catch (error: any) {
       console.log('Failed to fetch user profile:', error);
       setUser({
         name: 'Failed to load profile',
-        email: 'Please check connection'
+        phone: userId || 'Please check connection'
       });
     } finally {
       setLoading(false);
@@ -66,7 +66,7 @@ export default function ProfileScreen({ navigation, onLogout, route }: { navigat
         ) : (
           <>
             <Text style={styles.userName}>{user.name}</Text>
-            <Text style={styles.userEmail}>{user.email}</Text>
+            <Text style={styles.userPhone}>{user.phone}</Text>
           </>
         )}
       </View>
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
     alignItems: 'center'
   },
   userName: { fontSize: 20, fontWeight: '800', marginTop: 15, color: '#1E293B' },
-  userEmail: { color: '#64748B', marginTop: 5, fontSize: 14 },
+  userPhone: { color: '#64748B', marginTop: 5, fontSize: 14 },
   menuContainer: { marginTop: 10 },
   menuItem: {
     flexDirection: 'row',

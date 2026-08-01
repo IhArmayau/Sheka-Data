@@ -6,7 +6,7 @@ import base64
 from datetime import datetime
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-from database import SessionLocal, User, Transaction
+from database import SessionLocal, User, Transaction, engine, Base
 from dotenv import load_dotenv
 
 # Setup logging
@@ -18,6 +18,18 @@ load_dotenv()
 
 app = Flask(__name__)
 CORS(app)
+
+# Ensure database tables and columns exist on startup
+with app.app_context():
+    Base.metadata.create_all(bind=engine)
+    import sqlalchemy as sa
+    with engine.connect() as conn:
+        for col in ["monnify_account_number", "monnify_bank_name", "monnify_account_name"]:
+            try:
+                conn.execute(sa.text(f"ALTER TABLE users ADD COLUMN {col} VARCHAR"))
+                conn.commit()
+            except Exception:
+                pass
 
 # Configuration
 AMIGO_TOKEN = os.getenv('VTU_API_TOKEN')
@@ -236,7 +248,7 @@ def get_notifications():
         user = db.query(User).filter(User.user_id == user_id).first()
         if not user:
             return jsonify({"notifications": []}), 200
-        
+
         mock_notifications = [
             {
                 'id': '1',
