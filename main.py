@@ -307,7 +307,7 @@ def purchase_exam_pin():
         if not user or not user.verify_pin(submitted_pin):
             return jsonify({"error": "Invalid user or PIN"}), 401
 
-        history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
+        history = db.query(Transaction).filter(Transaction.user_id == user.user_id).all()
         if sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history) < amount:
             return jsonify({"error": "Insufficient funds"}), 400
 
@@ -318,7 +318,7 @@ def purchase_exam_pin():
         response = requests.post(url, json=payload, headers=headers, timeout=15)
 
         if response.status_code == 200:
-            new_txn = Transaction(reference=payload['ref'], amount=amount, txn_type="Debit", status="Success", user_id=user.id)
+            new_txn = Transaction(reference=payload['ref'], amount=amount, txn_type="Debit", status="Success", user_id=user.user_id)
             db.add(new_txn); db.commit()
             return jsonify({"status": "success", "message": "Exam Pin purchased successfully"})
 
@@ -337,7 +337,6 @@ def get_referral_stats(user_id):
 
         referral_code = f"USER{user.id}247"
         referred_users_list = []
-
         return jsonify({
             "status": "success",
             "referral_code": referral_code,
@@ -371,7 +370,7 @@ def purchase_electricity():
     try:
         user = db.query(User).filter(User.user_id == uid).first()
         if not user or not user.verify_pin(submitted_pin): return jsonify({"error": "Invalid user or PIN"}), 401
-        history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
+        history = db.query(Transaction).filter(Transaction.user_id == user.user_id).all()
         if sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history) < amount:
             return jsonify({"error": "Insufficient funds"}), 400
         url = "https://smeapi.com.ng/api/electricity/"
@@ -379,7 +378,7 @@ def purchase_electricity():
         payload = {**data, 'ref': f"ELE_{random.randint(10000, 99999)}"}
         response = requests.post(url, json=payload, headers=headers, timeout=15)
         if response.status_code == 200:
-            new_txn = Transaction(reference=payload['ref'], amount=amount, txn_type="Debit", status="Success", user_id=user.id)
+            new_txn = Transaction(reference=payload['ref'], amount=amount, txn_type="Debit", status="Success", user_id=user.user_id)
             db.add(new_txn); db.commit()
             return jsonify({"status": "success", "message": "Electricity purchase successful"})
         return jsonify({"error": "Provider error", "details": response.text}), 400
@@ -404,7 +403,7 @@ def purchase_cable():
     try:
         user = db.query(User).filter(User.user_id == uid).first()
         if not user or not user.verify_pin(submitted_pin): return jsonify({"error": "Invalid user or PIN"}), 401
-        history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
+        history = db.query(Transaction).filter(Transaction.user_id == user.user_id).all()
         if sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history) < amount:
             return jsonify({"error": "Insufficient funds"}), 400
         url = "https://smeapi.com.ng/api/cabletv/"
@@ -412,7 +411,7 @@ def purchase_cable():
         payload = {**data, 'ref': f"CBL_{random.randint(10000, 99999)}"}
         response = requests.post(url, json=payload, headers=headers, timeout=15)
         if response.status_code == 200:
-            new_txn = Transaction(reference=payload['ref'], amount=amount, txn_type="Debit", status="Success", user_id=user.id)
+            new_txn = Transaction(reference=payload['ref'], amount=amount, txn_type="Debit", status="Success", user_id=user.user_id)
             db.add(new_txn); db.commit()
             return jsonify({"status": "success", "message": "Cable subscription successful"})
         return jsonify({"error": "Provider error", "details": response.text}), 400
@@ -447,7 +446,7 @@ def fund_wallet():
     try:
         user = db.query(User).filter(User.user_id == uid).first()
         if not user: return jsonify({"error": "User not found"}), 404
-        new_txn = Transaction(reference=f"TXN_{random.randint(10000, 99999)}", amount=float(amount), txn_type="Credit", status="Success", user_id=user.id)
+        new_txn = Transaction(reference=f"TXN_{random.randint(10000, 99999)}", amount=float(amount), txn_type="Credit", status="Success", user_id=user.user_id)
         db.add(new_txn); db.commit()
         return jsonify({"status": "success", "data": {"reference": new_txn.reference, "amount": new_txn.amount}})
     finally:
@@ -468,12 +467,12 @@ def purchase():
     try:
         user = db.query(User).filter(User.user_id == uid).first()
         if not user or not user.verify_pin(submitted_pin): return jsonify({"error": "Invalid user or PIN"}), 401
-        history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
+        history = db.query(Transaction).filter(Transaction.user_id == user.user_id).all()
         if sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history) < amount:
             return jsonify({"error": "Insufficient funds"}), 400
         response = call_provider(provider, network_id, phone, plan_id, amount)
         if response is not None and response.status_code == 200:
-            new_txn = Transaction(reference=f"PUR_{random.randint(10000, 99999)}", amount=amount, txn_type="Debit", status="Success", user_id=user.id)
+            new_txn = Transaction(reference=f"PUR_{random.randint(10000, 99999)}", amount=amount, txn_type="Debit", status="Success", user_id=user.user_id)
             db.add(new_txn); db.commit()
             return jsonify({"status": "success", "message": "Purchase successful"})
         return jsonify({"error": "Provider error", "details": response.text if response is not None else "Failed"}), 400
@@ -493,7 +492,7 @@ def purchase_airtime():
     try:
         user = db.query(User).filter(User.user_id == uid).first()
         if not user or not user.verify_pin(submitted_pin): return jsonify({"error": "Invalid user or PIN"}), 401
-        history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
+        history = db.query(Transaction).filter(Transaction.user_id == user.user_id).all()
         if sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history) < amount:
             return jsonify({"error": "Insufficient funds"}), 400
         url = "https://smeapi.com.ng/api/airtime/"
@@ -501,7 +500,7 @@ def purchase_airtime():
         payload = {'network': int(network_id), 'phone': phone, 'amount': amount, 'ref': f"AIR_{random.randint(10000, 99999)}"}
         response = requests.post(url, json=payload, headers=headers, timeout=15)
         if response.status_code == 200:
-            new_txn = Transaction(reference=payload['ref'], amount=amount, txn_type="Debit", status="Success", user_id=user.id)
+            new_txn = Transaction(reference=payload['ref'], amount=amount, txn_type="Debit", status="Success", user_id=user.user_id)
             db.add(new_txn); db.commit()
             return jsonify({"status": "success", "message": "Airtime purchase successful"})
         return jsonify({"error": "Provider error", "details": response.text}), 400
@@ -514,7 +513,7 @@ def get_transactions(user_id):
     try:
         user = db.query(User).filter(User.user_id == user_id.strip()).first()
         if not user: return jsonify({"error": "User not found"}), 404
-        history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
+        history = db.query(Transaction).filter(Transaction.user_id == user.user_id).all()
         return jsonify({"transactions": [{"reference": t.reference, "amount": t.amount, "type": t.txn_type, "date": t.date.strftime("%b %d, %H:%M")} for t in history[::-1]]})
     finally:
         db.close()
@@ -525,7 +524,7 @@ def get_balance(user_id):
     try:
         user = db.query(User).filter(User.user_id == user_id.strip()).first()
         if not user: return jsonify({"error": "User not found"}), 404
-        history = db.query(Transaction).filter(Transaction.user_id == user.id).all()
+        history = db.query(Transaction).filter(Transaction.user_id == user.user_id).all()
         balance = sum(t.amount if t.txn_type == "Credit" else -t.amount for t in history)
         return jsonify({"balance": balance})
     finally:
@@ -679,7 +678,7 @@ def monnify_webhook():
                         amount=amount_paid,
                         txn_type="Credit",
                         status="Success",
-                        user_id=user.id
+                        user_id=user.user_id
                     )
                     db.add(new_txn)
                     db.commit()
