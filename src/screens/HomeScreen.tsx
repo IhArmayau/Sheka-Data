@@ -111,6 +111,7 @@ export default function HomeScreen({ navigation, route }: any) {
           <Ionicons name="notifications-outline" size={24} color="#1E293B" />
         </TouchableOpacity>
       </View>
+
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchDashboardData(true)} />}

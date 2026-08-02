@@ -3,7 +3,6 @@ import axios from 'axios';
 
 // Point this to your running Flask backend URL (e.g., http://localhost:8000 or your hosted server)
 const API_BASE_URL = 'https://sheka-data.onrender.com'; // Use 10.0.2.2 for Android Emulator, or your live server URL
-
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: 15000,
@@ -43,6 +42,7 @@ export const mockApi = {
 
       return {
         ok: true,
+        status: response.status,
         success: true,
         data: response.data,
         json: async () => response.data,
@@ -50,7 +50,21 @@ export const mockApi = {
       };
     } catch (err) {
       console.error("API call failed:", err.response?.data || err.message);
-      const errorMsg = err.response?.data?.error || err.message || "Request failed";
+
+      // If the server responded with an error code (4xx, 5xx), return a proper failure object
+      // instead of hardcoding `ok: true`, allowing frontend error handlers to catch it correctly.
+      if (err.response) {
+        return {
+          ok: false,
+          status: err.response.status,
+          success: false,
+          data: err.response.data,
+          json: async () => err.response.data,
+          ...err.response.data
+        };
+      }
+
+      const errorMsg = err.message || "Request failed";
       throw new Error(errorMsg);
     }
   },
@@ -63,6 +77,7 @@ export const mockApi = {
 
       return {
         ok: true,
+        status: response.status,
         success: true,
         data: response.data,
         json: async () => response.data,
@@ -70,6 +85,18 @@ export const mockApi = {
       };
     } catch (err) {
       console.error("API GET failed:", err.response?.data || err.message);
+      
+      if (err.response) {
+        return {
+          ok: false,
+          status: err.response.status,
+          success: false,
+          data: err.response.data,
+          json: async () => err.response.data,
+          ...err.response.data
+        };
+      }
+      
       throw err;
     }
   }
