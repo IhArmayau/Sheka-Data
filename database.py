@@ -53,8 +53,8 @@ class Transaction(Base):
     description = Column(String, nullable=True)
     date = Column(DateTime, default=datetime.now)
 
-    # Secure foreign key tying every transaction strictly to a specific user id
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    # Secure foreign key tying every transaction strictly to a specific string user_id
+    user_id = Column(String, ForeignKey("users.user_id"), nullable=False)
     owner = relationship("User", back_populates="transactions")
 
 # Create the tables in the database
