@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, SafeAreaView, ActivityIndicator, Alert, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, SafeAreaView, ActivityIndicator, Alert, ScrollView, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { mockApi } from '../mockApi';
 
-export default function VerificationFormScreen({ route, navigation }) {
+export default function VerificationFormScreen({ route, navigation }: any) {
   const { type, title, subtitle, userId } = route.params || {};
 
   // Standard Lookup State (for NIN, BVN, NIN-Phone, and TIN Verification)
@@ -24,6 +24,7 @@ export default function VerificationFormScreen({ route, navigation }) {
   const [cacTypeId, setCacTypeId] = useState('');
 
   const [loading, setLoading] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   // Configure Slip Options based on type
   const getSlipConfig = () => {
@@ -85,11 +86,35 @@ export default function VerificationFormScreen({ route, navigation }) {
     return found ? found.price : '₦0';
   };
 
+  const handleInitialSubmit = () => {
+    if (type === 'tin_reg') {
+      if (tinRegType === 'Individual TIN Registration') {
+        if (!nin || !firstName || !lastName || !dob) {
+          return Alert.alert('Error', 'Please fill in all individual registration fields.');
+        }
+      } else {
+        if (!rcNumber || !cacTypeId) {
+          return Alert.alert('Error', 'Please fill in all corporate registration fields.');
+        }
+      }
+    } else if (type === 'tin_verify') {
+      if (!inputValue.trim()) {
+        return Alert.alert('Error', 'Please enter a valid TIN or CAC registration number.');
+      }
+    } else {
+      if (!inputValue.trim()) {
+        return Alert.alert('Error', 'Please enter a valid verification number.');
+      }
+    }
+    setShowConfirm(true);
+  };
+
   const handleSubmit = async () => {
+    setShowConfirm(false);
     setLoading(true);
     try {
       let endpoint = '';
-      let payloadData = {};
+      let payloadData: any = {};
       const amt = getAmount();
       const randomNum = Math.floor(1000 + Math.random() * 9000);
       const timestamp = Date.now().toString().slice(-6);
@@ -197,6 +222,30 @@ export default function VerificationFormScreen({ route, navigation }) {
     } catch (error: any) {
       setLoading(false);
       Alert.alert('Error', error.response?.data?.message || error.message || 'Network error or connection failed.');
+    }
+  };
+
+  const getConfirmationDetails = () => {
+    if (type === 'tin_reg') {
+      return tinRegType === 'Individual TIN Registration' ? [
+        { label: 'Type', value: 'Individual TIN' },
+        { label: 'NIN', value: nin },
+        { label: 'Full Name', value: `${firstName} ${lastName}` },
+        { label: 'Date of Birth', value: dob }
+      ] : [
+        { label: 'Type', value: 'Corporate CAC TIN' },
+        { label: 'RC Number', value: rcNumber },
+        { label: 'CAC Type ID', value: cacTypeId }
+      ];
+    } else if (type === 'tin_verify') {
+      return [
+        { label: 'TIN / CAC Number', value: inputValue }
+      ];
+    } else {
+      return [
+        { label: 'Slip Design', value: selectedSlip },
+        { label: type === 'nin_phone' ? 'Phone Number' : `${type?.toUpperCase()} Number`, value: inputValue }
+      ];
     }
   };
 
@@ -331,7 +380,7 @@ export default function VerificationFormScreen({ route, navigation }) {
           </>
         )}
 
-        <TouchableOpacity style={styles.button} onPress={handleSubmit} disabled={loading}>
+        <TouchableOpacity style={styles.button} onPress={handleInitialSubmit} disabled={loading}>
           {loading ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
@@ -341,6 +390,36 @@ export default function VerificationFormScreen({ route, navigation }) {
           )}
         </TouchableOpacity>
       </ScrollView>
+
+      {/* Confirmation Modal */}
+      <Modal visible={showConfirm} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <TouchableOpacity style={styles.closeBtn} onPress={() => setShowConfirm(false)}>
+              <Ionicons name="close" size={24} color="#1E293B" />
+            </TouchableOpacity>
+
+            <Text style={styles.modalTitle}>Confirm Request</Text>
+            <Text style={styles.modalSubtitle}>{title || 'Review your information before proceeding'}</Text>
+
+            {getConfirmationDetails().map((detail, idx) => (
+              <View key={idx} style={styles.modalDetailRow}>
+                <Text style={styles.modalLabel}>{detail.label}</Text>
+                <Text style={styles.modalVal} numberOfLines={1} ellipsizeMode="tail">{detail.value}</Text>
+              </View>
+            ))}
+
+            <View style={styles.modalDetailRow}>
+              <Text style={styles.modalLabel}>Total Amount</Text>
+              <Text style={[styles.modalVal, { color: '#0D9488', fontSize: 18 }]}>{getAmountDisplay()}</Text>
+            </View>
+
+            <TouchableOpacity style={styles.confirmBtn} onPress={handleSubmit} disabled={loading}>
+              {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Proceed to Pay {getAmountDisplay()}</Text>}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -406,5 +485,15 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2
   },
-  buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' }
+  buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: '#FFFFFF', padding: 24, borderTopLeftRadius: 24, borderTopRightRadius: 24, width: '100%' },
+  closeBtn: { alignSelf: 'flex-end', marginBottom: 10 },
+  modalTitle: { fontSize: 20, fontWeight: '700', color: '#1E293B', marginBottom: 4 },
+  modalSubtitle: { fontSize: 14, color: '#64748B', marginBottom: 20 },
+  modalDetailRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', marginBottom: 10 },
+  modalLabel: { fontSize: 14, color: '#64748B', fontWeight: '500' },
+  modalVal: { fontSize: 15, color: '#1E293B', fontWeight: '700', maxWidth: '60%', textAlign: 'right' },
+  confirmBtn: { backgroundColor: '#0D9488', padding: 18, borderRadius: 16, alignItems: 'center', marginTop: 10 },
+  btnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 16 }
 });

@@ -31,8 +31,6 @@ export default function PurchaseScreen({ navigation, route }: any) {
       try {
         const response: any = await mockApi.get('/api/plans');
         if (response && response.status === 'success' && Array.isArray(response.plans)) {
-          // Group or structure the flat plan list from backend into the expected format
-          // Assuming backend returns items with fields: id, network, cap, amount, raw_amount
           const catalog: any = {
             'MTN': { 'SME': { promo: [], standard: [] }, 'Gifting': [], 'Corporate': [] },
             'GLO': { 'SME': { promo: [], standard: [] }, 'Gifting': [], 'Corporate': [] },
@@ -41,20 +39,38 @@ export default function PurchaseScreen({ navigation, route }: any) {
           };
 
           response.plans.forEach((p: any) => {
-            // Map network id or name to appropriate bucket
             let netKey = 'MTN';
             const netVal = String(p.network).toLowerCase();
-            if (netVal.includes('2') || netVal.includes('glo')) netKey = 'GLO';
-            else if (netVal.includes('3') || netVal.includes('9mobile')) netKey = '9MOBILE';
-            else if (netVal.includes('4') || netVal.includes('airtel')) netKey = 'Airtel';
+            
+            if (netVal.includes('glo') || netVal === '2') netKey = 'GLO';
+            else if (netVal.includes('9mobile') || netVal.includes('9m') || netVal === '3') netKey = '9MOBILE';
+            else if (netVal.includes('airtel') || netVal === '4') netKey = 'Airtel';
+            else if (netVal.includes('mtn') || netVal === '1') netKey = 'MTN';
 
-            // Categorize based on plan name/type or default to standard SME
-            catalog[netKey]['SME'].standard.push({
+            let catType = 'SME';
+            const planNameLower = String(p.cap).toLowerCase();
+            if (planNameLower.includes('gift')) catType = 'Gifting';
+            else if (planNameLower.includes('corp')) catType = 'Corporate';
+
+            const planObj = {
               id: p.id,
               cap: p.cap,
               amount: p.amount,
               raw_amount: p.raw_amount
-            });
+            };
+
+            if (catType === 'SME') {
+              if (planNameLower.includes('promo') || planNameLower.includes('hot')) {
+                catalog[netKey]['SME'].promo.push(planObj);
+              } else {
+                catalog[netKey]['SME'].standard.push(planObj);
+              }
+            } else {
+              if (!Array.isArray(catalog[netKey][catType])) {
+                catalog[netKey][catType] = [];
+              }
+              catalog[netKey][catType].push(planObj);
+            }
           });
 
           setPlanCatalog(catalog);
