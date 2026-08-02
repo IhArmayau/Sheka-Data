@@ -19,16 +19,21 @@ load_dotenv()
 app = Flask(__name__)
 CORS(app)
 
-# Ensure database tables and columns exist on startup
+# Ensure database tables and columns exist on startup (Production safe for PostgreSQL & SQLite)
 with app.app_context():
     Base.metadata.create_all(bind=engine)
     import sqlalchemy as sa
     with engine.connect() as conn:
         for col in ["monnify_account_number", "monnify_bank_name", "monnify_account_name"]:
             try:
-                conn.execute(sa.text(f"ALTER TABLE users ADD COLUMN {col} VARCHAR"))
+                # Use standard DDL check or conditional add depending on engine type
+                if engine.dialect.name == 'postgresql':
+                    conn.execute(sa.text(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {col} VARCHAR"))
+                else:
+                    conn.execute(sa.text(f"ALTER TABLE users ADD COLUMN {col} VARCHAR"))
                 conn.commit()
             except Exception:
+                conn.rollback()
                 pass
 
 # Configuration
